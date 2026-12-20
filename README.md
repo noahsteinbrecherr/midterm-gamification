@@ -1,14 +1,3 @@
-# Klausur-Quest
-
-Statische Lern-RPG-Webapp. Kein Build, keine Abhängigkeiten.
-
-## Hosten (GitHub Pages)
-
-1. Neues Repo anlegen, `index.html`, `content.js` und `README.md` hochladen.
-2. Settings, Pages, Branch `main`, Ordner `/ (root)`, speichern.
-3. Nach ca. einer Minute läuft es unter `https://<name>.github.io/<repo>/`.
-
-Lokal geht auch: `index.html` einfach im Browser öffnen.
 
 ## Inhalt ändern
 
