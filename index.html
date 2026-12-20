@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Klausur-Quest</title>
+<style>
+:root{--bg:#10222b;--card:#1b3541;--line:#050d11;--ink:#e9f1ee;--mut:#8fb0ab;--gold:#f2b84b;--ok:#7ee0b5;--bad:#ff7b6b}
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:var(--bg);color:var(--ink);font:16px/1.55 ui-monospace,Menlo,Consolas,monospace}
+main{max-width:700px;margin:0 auto}
+h1{font-size:1.5rem;margin:8px 0 4px}
+h3{margin:0 0 2px}
+small{color:var(--mut)}
+.card{background:var(--card);border:3px solid var(--line);box-shadow:5px 5px 0 var(--line);padding:14px;margin:16px 0}
+.bar{height:14px;background:var(--line);margin:8px 0 4px}
+.bar i{display:block;height:100%;background:var(--gold)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+button{font:inherit;color:var(--ink);background:#25495a;border:3px solid var(--line);box-shadow:3px 3px 0 var(--line);padding:8px 12px;cursor:pointer;text-align:left}
+button:hover:not(:disabled){background:#2f5d73}
+button:active:not(:disabled){transform:translate(3px,3px);box-shadow:none}
+button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.opts{display:grid;gap:10px;margin-top:14px}
+.opts button{width:100%;white-space:pre-wrap}
+.opts .ok{background:#1f6b50;border-color:var(--ok)}
+.opts .bad{background:#7a2e2a;border-color:var(--bad)}
+.q{white-space:pre-wrap;font-size:1.05rem}
+code{background:var(--line);padding:1px 5px}
+.hud{display:flex;justify-content:space-between;gap:8px;color:var(--mut)}
+.why{margin-top:14px;border-left:4px solid var(--gold);padding-left:10px}
+.pop{position:fixed;right:20px;top:20px;color:var(--gold);font-size:1.4rem;font-weight:bold;animation:up 1s forwards;pointer-events:none}
+@keyframes up{to{transform:translateY(-40px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.pop{animation:none;opacity:.9}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script src="content.js"></script>
+<script>
+const C = window.CONTENT, K = "quest-" + C.id;
+const TITLES = ["Novize","Lehrling","Adept","Gelehrter","Magier","Erzmagier","Legende"];
+const app = document.getElementById("app");
+const esc = s => String(s).replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const lvl = xp => Math.floor(Math.sqrt(xp / 40)) + 1;
+const today = () => new Date().toISOString().slice(0, 10);
+const DEF = () => ({ xp: 0, streak: 0, last: "", q: {}, boss: {}, lesson: {} });
+
+let S;
+try { S = Object.assign(DEF(), JSON.parse(localStorage.getItem(K))); } catch (e) { S = DEF(); }
+const save = () => { try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) {} };
+
+// Tagesbonus und Streak
+(function () {
+  const t = today();
+  if (S.last === t) return;
+  const y = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+  S.streak = S.last === y ? S.streak + 1 : 1;
+  S.last = t;
+  S.xp += 10 * Math.min(S.streak, 7);
+  save();
+})();
+
+const qid = (z, i) => z.id + "#" + i;
+const st = (z, i) => S.q[qid(z, i)] || { ok: 0, bad: 0 };
+const mastered = z => z.questions.filter((_, i) => st(z, i).ok > 0 && st(z, i).ok >= st(z, i).bad).length;
+
+function home() {
+  const l = lvl(S.xp), lo = 40 * (l - 1) ** 2, hi = 40 * l * l;
+  const pc = Math.round((S.xp - lo) / (hi - lo) * 100);
+  app.innerHTML =
+    `<h1>⚔️ ${esc(C.title)}</h1>
+     <div class="card"><b>${TITLES[Math.min(l - 1, TITLES.length - 1)]}, Level ${l}</b> &nbsp; 🔥 ${S.streak} Tage Streak
+       <div class="bar"><i style="width:${pc}%"></i></div><small>${S.xp} XP, nächstes Level bei ${hi}</small></div>` +
+    C.zones.map((z, i) => {
+      const n = z.questions.length, m = mastered(z), p = Math.round(m / n * 100), open = p >= 70 || S.boss[z.id];
+      return `<div class="card"><h3>${z.icon} ${esc(z.name)}</h3><small>${esc(z.desc || "")}</small>
+        <div class="bar"><i style="width:${p}%"></i></div><small>${m} von ${n} gemeistert</small>
+        <div class="row">${z.lesson ? `<button onclick="learn(${i})">📖 Lektion ${S.lesson[z.id] ? "✅" : ""}</button>` : ""}<button onclick="run(${i},'train')">Training</button>
+        <button ${open ? "" : "disabled"} onclick="run(${i},'boss')">👹 Boss ${S.boss[z.id] ? "✅" : open ? "" : "(ab 70%)"}</button></div></div>`;
+    }).join("") +
+    `<div class="card"><div class="row"><button onclick="run(-1,'weak')">🎯 Schwächen-Training</button>
+      <button onclick="exp()">💾 Export</button><button onclick="imp()">📥 Import</button><button onclick="reset()">Reset</button></div></div>`;
+}
+
+let R = null;
+function run(zi, mode) {
+  let items = [];
+  if (mode === "weak") {
+    C.zones.forEach(z => z.questions.forEach((q, i) => {
+      const s = st(z, i), score = s.bad - s.ok;
+      if (s.bad > 0 && score >= 0 || s.ok === 0) items.push({ z, i, q, score: s.ok === 0 ? 0.5 : score });
+    }));
+    items = shuffle(items).sort((a, b) => b.score - a.score).slice(0, 10);
+    if (!items.length) { alert("Keine Schwächen gefunden, stark."); return; }
+  } else {
+    const z = C.zones[zi];
+    items = shuffle(z.questions.map((q, i) => ({ z, i, q })));
+  }
+  R = { items, pos: 0, hearts: mode === "boss" ? 3 : 99, combo: 0, right: 0, gain: 0, mode, zi, lv0: lvl(S.xp), done: false };
+  show();
+}
+
+function show() {
+  if (R.pos >= R.items.length || R.hearts <= 0) return end();
+  const it = R.items[R.pos];
+  it.order = shuffle(it.q.opts.map((_, k) => k));
+  app.innerHTML =
+    `<div class="hud"><span>${R.mode === "boss" ? "👹 Boss " + "❤️".repeat(R.hearts) : R.mode === "weak" ? "🎯 Schwächen" : "Training"}</span>
+     <span>Frage ${R.pos + 1} von ${R.items.length}</span><span>Combo ${R.combo}</span></div>
+     <div class="card"><div class="q">${esc(it.q.q)}</div><div class="opts">` +
+    it.order.map((k, n) => `<button onclick="pick(${k})">${n + 1}. ${esc(it.q.opts[k])}</button>`).join("") +
+    `</div><div id="fb"></div></div><button onclick="home()">Abbrechen</button>`;
+}
+
+function pick(k) {
+  if (R.done) return;
+  R.done = true;
+  const it = R.items[R.pos], ok = k === it.q.a, id = qid(it.z, it.i);
+  S.q[id] = S.q[id] || { ok: 0, bad: 0 };
+  const btns = [...document.querySelectorAll(".opts button")];
+  btns.forEach((b, n) => { b.disabled = true; if (it.order[n] === it.q.a) b.classList.add("ok"); else if (it.order[n] === k) b.classList.add("bad"); });
+  let x = 0;
+  if (ok) {
+    S.q[id].ok++; R.combo++; R.right++;
+    x = (R.mode === "weak" ? 15 : 10) + Math.min(R.combo, 5) * 2;
+  } else {
+    S.q[id].bad++; R.combo = 0;
+    if (R.mode === "boss") R.hearts--;
+  }
+  S.xp += x; R.gain += x; save();
+  if (x) { const p = document.createElement("div"); p.className = "pop"; p.textContent = "+" + x + " XP"; document.body.appendChild(p); setTimeout(() => p.remove(), 1000); }
+  document.getElementById("fb").innerHTML =
+    `<div class="why"><b>${ok ? "Richtig." : "Falsch."}</b> ${esc(it.q.why || "")}</div>
+     <div class="row"><button id="nx" onclick="next()">Weiter (Enter)</button></div>`;
+  document.getElementById("nx").focus();
+}
+
+function next() { R.pos++; R.done = false; show(); }
+
+function end() {
+  let msg = "";
+  if (R.mode === "boss") {
+    const z = C.zones[R.zi];
+    if (R.hearts > 0) { const b = S.boss[z.id] ? 20 : 50; S.boss[z.id] = true; S.xp += b; R.gain += b; msg = `👹 Boss besiegt, Bonus +${b} XP`; }
+    else msg = "💀 Boss hat gewonnen. Üb nochmal im Training und komm zurück.";
+  }
+  const lv = lvl(S.xp);
+  save();
+  app.innerHTML = `<h1>Runde vorbei</h1><div class="card">${R.right} von ${R.items.length} richtig<br><b>+${R.gain} XP</b><br>${msg}
+    ${lv > R.lv0 ? `<br>🎉 Level-Up: Level ${lv}, ${TITLES[Math.min(lv - 1, TITLES.length - 1)]}` : ""}
+    <div class="row"><button onclick="home()">Zur Übersicht</button></div></div>`;
+  R = null;
+}
+
+let L = null;
+function learn(zi) { L = { zi, pos: 0, done: false }; card(); }
+function card() {
+  const z = C.zones[L.zi], c = z.lesson[L.pos];
+  L.done = !c.check;
+  app.innerHTML = `<div class="hud"><span>📖 ${esc(z.name)}</span><span>Karte ${L.pos + 1} von ${z.lesson.length}</span></div>
+    <div class="card"><h3>${esc(c.t)}</h3><div class="q">${esc(c.b)}</div>` +
+    (c.check ? `<div class="q" style="margin-top:14px"><b>Check:</b> ${esc(c.check.q)}</div><div class="opts">` +
+      c.check.opts.map((o, k) => `<button onclick="lpick(${k})">${esc(o)}</button>`).join("") + `</div>` : "") +
+    `<div id="fb">${c.check ? "" : `<div class="row"><button onclick="lnext()">Weiter</button></div>`}</div></div>
+    <button onclick="home()">Abbrechen</button>`;
+}
+function lpick(k) {
+  if (L.done) return;
+  L.done = true;
+  const z = C.zones[L.zi], c = z.lesson[L.pos].check, ok = k === c.a, id = z.id + "L" + L.pos;
+  document.querySelectorAll(".opts button").forEach((b, n) => { b.disabled = true; if (n === c.a) b.classList.add("ok"); else if (n === k) b.classList.add("bad"); });
+  let x = 0;
+  if (ok && !S.q[id]) { x = 15; S.q[id] = { ok: 1, bad: 0 }; S.xp += x; save(); }
+  document.getElementById("fb").innerHTML = `<div class="why"><b>${ok ? "Richtig" + (x ? ", +15 XP." : ".") : "Nicht ganz."}</b> ${esc(c.why)}</div>
+    <div class="row"><button id="lnx" onclick="lnext()">Weiter</button></div>`;
+  document.getElementById("lnx").focus();
+}
+function lnext() {
+  const z = C.zones[L.zi];
+  L.pos++;
+  if (L.pos < z.lesson.length) return card();
+  if (!S.lesson[z.id]) { S.lesson[z.id] = true; S.xp += 30; alert("Lektion geschafft, +30 XP. Jetzt ab ins Training."); }
+  save(); L = null; home();
+}
+function exp() { const j = JSON.stringify(S); navigator.clipboard ? navigator.clipboard.writeText(j).then(() => alert("Spielstand kopiert"), () => prompt("Kopieren:", j)) : prompt("Kopieren:", j); }
+function imp() { const t = prompt("Spielstand einfügen:"); if (!t) return; try { S = Object.assign(DEF(), JSON.parse(t)); save(); home(); } catch (e) { alert("Das war kein gültiger Spielstand."); } }
+function reset() { if (confirm("Wirklich alles zurücksetzen?")) { S = DEF(); save(); home(); } }
+
+document.addEventListener("keydown", e => {
+  if (!R) return;
+  if (R.done && e.key === "Enter") { e.preventDefault(); next(); }
+  else if (!R.done && /^[1-9]$/.test(e.key)) { const it = R.items[R.pos], k = it.order[+e.key - 1]; if (k !== undefined) pick(k); }
+});
+
+home();
+</script>
+</body>
+</html>
