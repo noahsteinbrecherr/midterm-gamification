@@ -1,16 +1,18 @@
+# Klausur-Quest (Programming 1 Midterm)
 
-## Inhalt ändern
+## Hochladen
+Diese Dateien müssen nebeneinander im Wurzelordner des Repos liegen:
+`index.html`, `content.js`, `forge.js`, `path.txt`, `worker.js`, `toplevel.js`
 
-Nur `content.js` bearbeiten. Pro Zone eine Liste aus Fragen mit `q`, `opts`, `a` (Index der richtigen Antwort) und `why`.
-Gib jedem Fach eine eigene `id`, sonst teilen sich zwei Fächer denselben Spielstand.
+`toplevel.js` ist der OCaml-4.14-Interpreter (ca. 5,6 MB). Danach die Seite mit Cmd+Shift+R neu laden.
+Lokal reicht Doppelklick nicht: `python3 -m http.server` im Ordner starten und http://localhost:8000 öffnen.
 
-## Regeln
+## Aufbau
+- **Lernpfad**: der Hauptweg, von oben nach unten. Jeder Schritt erklärt erst, dann löst du selbst.
+  Code wird wirklich ausgeführt und getestet. Tipp, Musterlösung und Erklärung gibt es pro Schritt.
+  Baum-, Umgebungs- und Herleitungsaufgaben vergleichst du selbst mit der Lösung.
+- **Probeklausur**: Mock-Midterm (ohne Aufgabe 6.1, die braucht die Zeichnung) und die 2023er Klausur, 90 Minuten, Korrektur erst bei Abgabe.
+- **Arena** darunter: Lektionskarten, Quiz, Bosse, Klausursimulation zum Wiederholen.
 
-- Richtig: 10 XP plus Combo-Bonus (bis +10). Schwächen-Training gibt 15 statt 10.
-- Täglicher Login-Bonus, Streak zählt aufeinanderfolgende Tage.
-- Boss öffnet ab 70% gemeisterten Fragen einer Zone, 3 Herzen, Sieg gibt Bonus-XP.
-- Schwächen-Training zieht die Fragen, die du am häufigsten falsch hast oder noch nie gesehen hast.
-
-## Spielstand
-
-Liegt im `localStorage` deines Browsers, also pro Gerät und Browser. Für Wechsel oder Backup: Export und Import in der Übersicht.
+## Eigene Schritte
+In `path.txt`: `# Kapitel`, `== id | Titel`, Erklärung, dann `-- task`, `-- start`, `-- test`, `-- hint`, `-- sol`, `-- why`.

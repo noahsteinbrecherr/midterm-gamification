@@ -1,0 +1,1441 @@
+# 1. Grundlagen
+== g1 | Funktionen und if
+Eine Funktion deklarierst du mit `let name (x : int) : int = rumpf`. Der Rumpf ist ein Ausdruck, sein Wert ist das Ergebnis. Es gibt kein return.
+`if bedingung then a else b` ist selbst ein Ausdruck: er IST entweder a oder b. Mehrere Fälle verkettest du mit `else if`.
+Vergleiche: `=`  `<>`  `<`  `<=` (ein einzelnes `=` vergleicht, `==` benutzt du nicht).
+-- task
+Deklariere `sign : int -> int`: -1 für negative Zahlen, 0 für 0, 1 für positive.
+-- start
+let sign (x : int) : int =
+-- test
+check "negativ" (sign (-7) = -1)
+check "null" (sign 0 = 0)
+check "positiv" (sign 3 = 1)
+-- hint
+Drei Fälle heißt: zwei Bedingungen.
+-- sol
+let sign (x : int) : int =
+  if x < 0 then -1
+  else if x > 0 then 1
+  else 0
+-- why
+`let sign (x : int) : int` legt Name, Parameter und Ergebnistyp fest. Zuerst wird `x < 0` ausgewertet, bei true ist der ganze Ausdruck -1. Sonst läuft das zweite if. Was weder kleiner noch größer als 0 ist, ist 0. Beim Aufruf brauchst du `sign (-7)` mit Klammern, sonst liest OCaml `sign - 7`.
+
+== g2 | Tupel und lokale Deklarationen
+Ein Tupel `(3, true)` hat den Typ `int * bool`. Mit einem Muster zerlegst du es: `let (a, b) = p in ...` oder direkt im Parameter `let f ((a : int), (b : int)) = ...`.
+`let y = ... in ...` gibt einem Zwischenergebnis einen Namen, der nur im Teil nach `in` gilt.
+-- task
+Deklariere `max3 : int * int * int -> int` mit nur EINEM `if` pro Funktion (nutze eine Hilfsfunktion).
+-- start
+let max3 ((a : int), (b : int), (c : int)) : int =
+-- test
+check "erste" (max3 (9,2,3) = 9)
+check "zweite" (max3 (1,8,3) = 8)
+check "dritte" (max3 (1,2,7) = 7)
+check "negativ" (max3 (-5,-2,-9) = -2)
+-- hint
+Schreib zuerst `max2 x y` lokal mit `let ... in`.
+-- sol
+let max3 ((a : int), (b : int), (c : int)) : int =
+  let max2 x y = if x < y then y else x in
+  max2 (max2 a b) c
+-- why
+`max2` ist eine lokale Funktion mit zwei Parametern, sie existiert nur nach dem `in`. `max2 a b` liefert die größere von a und b, die Klammer sorgt dafür, dass erst das berechnet wird, dann wird es mit c verglichen.
+
+== g3 | Rekursion
+Rekursion heißt: die Funktion ruft sich selbst mit einem KLEINEREN Problem auf. Du brauchst immer zwei Dinge: den Basisfall (wann ist es trivial?) und den Rekursionsschritt (wie baue ich die Antwort aus der Antwort für das kleinere Problem?).
+Erst als Gleichungen hinschreiben, dann abtippen. Für Fakultät: 0! = 1 und n! = n * (n-1)!
+Ohne das Schlüsselwort `rec` kennt die Funktion ihren eigenen Namen nicht.
+-- task
+Deklariere `power : int * int -> int` mit power (x, n) = x hoch n für n >= 0.
+-- start
+let rec power ((x : int), (n : int)) : int =
+-- test
+check "2^10" (power (2,10) = 1024)
+check "n=0" (power (7,0) = 1)
+check "3^3" (power (3,3) = 27)
+-- hint
+x^0 = 1 und x^n = x * x^(n-1)
+-- sol
+let rec power ((x : int), (n : int)) : int =
+  if n = 0 then 1
+  else x * power (x, n - 1)
+-- why
+Basisfall n = 0 liefert 1. Sonst wird rekursiv x^(n-1) berechnet und danach mit x multipliziert. `power (x, n - 1)` bekommt wieder ein Paar. Da n jedes Mal um 1 sinkt, wird 0 erreicht, die Funktion terminiert.
+
+== g4 | Verkürztes Ausführungsprotokoll
+Klausurklassiker. Du schreibst NUR die Funktionsaufrufe untereinander, mit bereits ausgerechneten Argumenten, und am Ende den Wert. Beispiel für power (2, 2):
+power (2, 2) = 2 * power (2, 1) = 2 * (2 * power (2, 0)) = 2 * (2 * 1) = 4
+Bei endrekursiven Funktionen bleibt außen nichts stehen, jede Zeile ist nur ein Aufruf.
+-- task
+`let rec foo (x, y, z) = if z = 0 then y - x else foo (x - 1, y + 1, z - 1)`
+Protokoll für `foo (3, -1, 4)`, ein Aufruf pro Zeile, am Ende der Wert.
+-- trace
+foo(3,-1,4)=foo(2,0,3)=foo(1,1,2)=foo(0,2,1)=foo(-1,3,0)=4
+foo(3,-1,4)=foo(2,0,3)=foo(1,1,2)=foo(0,2,1)=foo(-1,3,0)=3-(-1)=4
+-- hint
+x sinkt, y steigt, z zählt runter.
+-- why
+Jeder Schritt setzt die neuen Argumente ein. Bei z = 0 wird `y - x` = 3 - (-1) = 4 berechnet.
+
+== g5 | Endrekursion und Akkumulator
+Endrekursiv: der rekursive Aufruf ist das ALLERLETZTE, danach wird nichts mehr gerechnet. `x * power (...)` ist nicht endrekursiv.
+Rezept zum Umbauen: 1) Hilfsfunktion mit Zusatzparameter `acc`. 2) Was vorher NACH dem Aufruf gerechnet wurde, rechnest du VORHER in acc ein. 3) Im Basisfall gibst du acc (inklusive letztem Beitrag) zurück. 4) Startwert ist das neutrale Element (0 bei +, 1 bei *).
+-- task
+Mock-Klausur 1.3: `sum n` = Summe aller Zahlen von n bis m (inklusive), wobei m das erste Vielfache von 67 ab n ist (n >= 0). Schreib sie ENDREKURSIV mit Hilfsfunktion.
+-- start
+let sum (n : int) : int =
+-- test
+check "schon Vielfaches" (sum 67 = 67)
+check "0" (sum 0 = 0)
+check "ab 60" (sum 60 = 508)
+check "ab 1" (sum 1 = 2278)
+-- hint
+helper k acc: wenn k mod 67 = 0, fertig mit acc + k.
+-- sol
+let sum (n : int) : int =
+  let rec helper k acc =
+    if k mod 67 = 0 then acc + k
+    else helper (k + 1) (acc + k)
+  in
+  helper n 0
+-- why
+`helper` läuft mit k von n aufwärts, `acc` hält die bisherige Summe. `k mod 67 = 0` prüft den Rest der Division, also ob k ein Vielfaches ist. Dann wird k noch addiert. Sonst wandert k in den Akkumulator und es geht mit k+1 weiter. Außen wird nichts mehr gerechnet: endrekursiv.
+
+== g5a | Erst ohne Akkumulator (Mock 1.3a)
+Die direkte Rekursion: aktuelle Zahl plus Summe ab der nächsten. Basisfall ist das Vielfache von 67.
+-- task
+`sum n` wie eben, diesmal NICHT endrekursiv und ohne Hilfsfunktion.
+-- start
+let rec sum (n : int) : int =
+-- test
+check "schon Vielfaches" (sum 67 = 67)
+check "ab 60" (sum 60 = 508)
+-- hint
+n + sum (n + 1)
+-- sol
+let rec sum (n : int) : int =
+  if n mod 67 = 0 then n
+  else n + sum (n + 1)
+-- why
+Ist n ein Vielfaches von 67, ist die Summe nur n. Sonst wartet `n +` auf das Ergebnis des rekursiven Aufrufs, darum nicht endrekursiv.
+
+== g6 | Ziffern mit div und mod
+`n mod 10` ist die letzte Ziffer, `n / 10` wirft sie weg. Damit läufst du über alle Ziffern. Bei negativen Zahlen rundet `/` Richtung 0 und `mod` hat das Vorzeichen von n.
+-- task
+Deklariere `digsum : int -> int` (Quersumme, n >= 0) endrekursiv.
+-- start
+let digsum (n : int) : int =
+-- test
+check "0" (digsum 0 = 0)
+check "3754" (digsum 3754 = 19)
+check "1000" (digsum 1000 = 1)
+-- hint
+helper n acc, Basisfall n = 0.
+-- sol
+let digsum (n : int) : int =
+  let rec go n acc =
+    if n = 0 then acc
+    else go (n / 10) (acc + n mod 10)
+  in
+  go n 0
+-- why
+In jedem Schritt wandert die letzte Ziffer `n mod 10` in acc und `n / 10` entfernt sie. `mod` bindet stärker als `+`. Bei n = 0 sind alle Ziffern verarbeitet.
+
+== g7 | Vorzeichen im Akkumulator (Sheet A)
+Manchmal reicht ein acc nicht: du brauchst zusätzlichen Zustand, etwa ein Vorzeichen, das jeden Schritt kippt.
+-- task
+`let rec alt n = if n < 10 then n else n mod 10 - alt (n / 10)`
+Schreib `alt'` nicht rekursiv, mit lokaler endrekursiver Hilfsfunktion, gleiche Ergebnisse für n >= 0.
+-- start
+let alt' (n : int) : int =
+-- test
+check "7" (alt' 7 = 7)
+check "21" (alt' 21 = -1)
+check "1234" (alt' 1234 = 2)
+check "90817" (alt' 90817 = 23)
+-- hint
+alt 1234 = 4 - 3 + 2 - 1. Führe s = 1 oder -1 mit.
+-- sol
+let alt' (n : int) : int =
+  let rec h n s a =
+    if n < 10 then a + s * n
+    else h (n / 10) (-s) (a + s * (n mod 10))
+  in
+  h n 1 0
+-- why
+Ausmultipliziert ist alt die Summe letzte Ziffer minus vorletzte plus die davor und so weiter. `s` startet mit 1 und wird mit `-s` jedes Mal umgedreht. `a` sammelt `s * Ziffer`. Im Basisfall kommt die führende Ziffer mit ihrem Vorzeichen dazu.
+
+== g8 | Terminierung (Sheet A)
+Frage immer: Welche Größe ändert sich pro Schritt, und kann sie den Basisfall treffen? Bei `bar (x, y) = if x = y then 0 else 1 + bar (x - 1, y + 1)` sinkt x - y pro Schritt um 2. 0 wird nur getroffen, wenn x - y am Anfang gerade und >= 0 ist. Das Ergebnis ist dann die Schrittzahl (x - y) / 2.
+-- task
+Deklariere `bar'` ohne Rekursion: terminiert immer und stimmt mit bar überall dort überein, wo bar terminiert.
+-- start
+let bar' ((x : int), (y : int)) : int =
+-- norec
+-- test
+check "10,4" (bar' (10,4) = 3)
+check "gleich" (bar' (5,5) = 0)
+check "totalitaet" (let _ = bar' (1,2) in true)
+-- hint
+Wo bar divergiert, ist jedes Ergebnis erlaubt.
+-- sol
+let bar' ((x : int), (y : int)) : int = (x - y) / 2
+-- why
+Auf allen terminierenden Eingaben ist das Ergebnis (x - y) / 2. Für die anderen verlangt die Aufgabe nur, dass bar' anhält, also darf dieselbe Formel stehen bleiben. Kein if nötig.
+
+== g9 | Shadowing (Mock 1.1)
+Eine neue Deklaration desselben Namens verdeckt die alte. In `let rec x y z = let x y z = ... x (y-1) ... in x y z` ist das `x` IM RUMPF der inneren Funktion noch das äußere (das innere let ist ohne rec), das `x y z` nach `in` ist das innere.
+-- task
+`let rec x y z =`
+`  let x y z = if y <= 0 then z else x (y - 1) (not z) in`
+`  x y z`
+Benenne um, sodass nichts mehr verdeckt wird, und sag, was x berechnet.
+-- self
+let rec x y z =
+  let x1 y1 z1 = if y1 <= 0 then z1 else x (y1 - 1) (not z1) in
+  x1 y z
+
+x liefert z, wenn y gerade ist, sonst not z (für y >= 0). Negatives y liefert z.
+
+# 2. Syntax und Semantik
+== s1 | Phasen und Präzedenz
+Lexen (Zeichen zu Token), Parsen (Token zu Baum), Elaboration (Typen prüfen), Ausführung. Die ersten drei sind statisch.
+Im Baum gilt: Funktionsanwendung bindet am stärksten, dann unäres Minus, dann `*`, dann `+ -`, dann Vergleiche. Anwendung ist linksassoziativ, der Typpfeil rechtsassoziativ.
+-- task
+In welcher Phase scheitert `if 1 then 2 else 3`? (lexen, parsen, elaboration oder ausführung)
+-- accept
+elaboration
+-- why
+Token und Baum sind korrekt. Die Typregel verlangt aber eine bool-Bedingung.
+
+== s2 | Baumdarstellung zählen (Sheet B)
+Innere Knoten: if (3 Kinder), jede Operatoranwendung, jede Funktionsanwendung `•` (Funktion, Argument), jedes Tupel `()`. Blätter: Konstanten und Bezeichner. Reine Gruppierungsklammern erzeugen KEINEN Knoten.
+Vorgehen: äußerstes Konstrukt zuerst, dann jedes Kind nach derselben Regel.
+-- task
+`if f x * 2 < y - 1 then (x, f (y + 1)) else (g (x, 2), -y)`
+Gib fünf Zahlen in einer Zeile an, mit Komma: innere Knoten, Konstanten, Bezeichner, Knoten `()`, Knoten mit genau einem Kind.
+-- accept
+12,4,9,3,1
+-- hint
+Zeichne ihn wirklich auf Papier.
+-- why
+Innere: if, <, *, -, drei Anwendungen, +, drei Tupel, unäres Minus = 12. Konstanten 2, 1, 1, 2. Bezeichner f x y, x f y, g x y. Tupel: (x, ...), (g ..., -y), (x, 2). Nur das unäre Minus hat ein Kind.
+
+== s3 | Baum zeichnen (Mock 2.1)
+Bei Deklarationen ist `let rec` die Wurzel mit den Kindern: Name, Parametermuster, Rückgabetyp, Rumpf. Typannotationen sind eigene `:`-Knoten, Funktionstypen `->`, Tupelmuster `()`.
+-- task
+Zeichne auf Papier den Baum von:
+`let rec iter' (f : int -> int, n : int, s : int) : int = if n = 0 then s else iter' (f, (n-1), (f s))`
+-- self
+let rec
+├ iter'
+├ ()  ── ( : f (-> int int) ), ( : n int ), ( : s int )
+├ int
+└ if
+   ├ = (n, 0)
+   ├ s
+   └ • ( iter' , () ( f , - (n,1) , • (f, s) ) )
+
+== s4 | Umgebungen und Closures
+Eine Deklaration erweitert die Umgebung. Eine Funktion wird als Closure gespeichert: (Parameter, Rumpf, Umgebung mit genau den freien Bezeichnern des Rumpfs). Bei `let rec` kommt der Funktionsname vorne dazu: (f, Parameter, Rumpf, Umgebung). Bei curried Funktionen ist der erste Parameter im Tripel, der Rest steht als `fun y -> ...` im Rumpf.
+-- task
+Mock 2.2, gib die Umgebung nach Ausführung an (Start leer):
+`let a = 3`
+`let b = if a < 3 then 42 else 67`
+`let rec f y z x = if x y > 0 then f z (y - 1) x else y;;`
+`let g = f a b`
+`let x = g (fun i -> 3 * i)`
+-- self
+a := 3
+b := 67
+f := (f, y, fun z -> fun x -> if x y > 0 then f z (y-1) x else y, [])
+g := (x, if x y > 0 then f z (y-1) x else y, [f := (wie oben), y := 3, z := 67])
+x := 0
+
+Rechnung für x: fun 3 = 9 > 0, also f 67 2; 3*67 > 0, also f 2 66; 6 > 0, also f 66 1; 198 > 0, f 1 65; 3 > 0, f 65 0; 195 > 0, f 0 64; 3*0 = 0 nicht > 0, Ergebnis y = 0.
+
+== s5 | Closure eines Ausdrucks (Mock 2.3)
+Wendest du eine curried Funktion nur teilweise an, landet das Argument in der Umgebung, nicht im Rumpf eingesetzt.
+-- task
+Closure von: `let f = let a b c = if b > 28 && c < 67 then 9 else 3 in a 45`
+-- self
+(c, if b > 28 && c < 67 then 9 else 3, [b := 45])
+
+Der Parameter ist c, b bleibt als Name im Rumpf und ist in der Umgebung gebunden. f selbst gehört nicht in die Closure.
+
+== s6 | Typherleitung als Baum (Mock 2.4)
+Regeln von der Wurzel nach oben anwenden. if: Bedingung bool, beide Zweige derselbe Typ t. Anwendung e1 e2: e1 : t1 -> t, e2 : t1. Operator o : t1 × t2 -> t ist eine Seitenbedingung, die du HINSCHREIBEN musst. `&&` : bool × bool -> bool.
+-- task
+Zeichne die Herleitung und bestimme die Typen von x, y, z:
+`if x > 3 then 12 <= 5 && y else if z 4 then z x else false`
+-- self
+x : int,  y : bool,  z : int -> bool,  Gesamt : bool
+
+Blätter x:int, 3:int  =>  x > 3 : bool
+12:int, 5:int => 12 <= 5 : bool;  mit y:bool => 12 <= 5 && y : bool
+z:int->bool, 4:int => z 4 : bool
+z:int->bool, x:int => z x : bool;  false:bool
+=> innerer if : bool  =>  äußerer if : bool
+Seitenbedingungen: > : int×int->bool, <= : int×int->bool, && : bool×bool->bool
+
+== s7 | Eigene Typregel (Sheet B)
+`reduce e from e0 over e1, ..., en` wertet zu e (en, ... e (e2, e (e1, e0))...). e bekommt also ein PAAR (Element, Akkumulator).
+-- task
+Gib die allgemeinste Typregel an. Welchen Typ braucht f für `reduce f from 1.0 over 2, 3`? Geht `reduce f from 0 over 1, true`?
+-- self
+e : t' * t -> t    e0 : t    e1 : t' ... en : t'
+-------------------------------------------------
+reduce e from e0 over e1,...,en : t
+
+f : int * float -> float. Das letzte geht nicht: 1 : int und true : bool müssten beide t' sein.
+(Das Beispiel im Sheet ist f (x, a) = 10*a + x, also ein Paar, nicht curried.)
+
+# 3. Höhere Funktionen und Typen
+== h0 | Protokoll mit match (Klausur 2023, 1.3)
+Bei match schreibst du erst den Aufruf, dann den match mit eingesetzter Liste (den Teil nach with darfst du als {body} abkürzen), dann das if mit eingesetzten Werten, dann den nächsten Aufruf.
+-- task
+`let rec find y xs = match xs with [] -> None | x::xr -> if x = y then Some x else find y xr`
+Volles Protokoll für `find 2 [1;2;3]`, sieben Zeilen inklusive Start.
+-- self
+find 2 [1;2;3]
+-> match [1;2;3] with {body}
+-> if 1 = 2 then Some 1 else find 2 [2;3]
+-> find 2 [2;3]
+-> match [2;3] with {body}
+-> if 2 = 2 then Some 2 else find 2 [3]
+-> Some 2
+
+== h1 | Currying
+`let add (x:int) (y:int) = x + y` hat `int -> int -> int`: eine Funktion, die eine Funktion zurückgibt. `add 3` ist gültig. `fun x y -> ...` ist eine Funktion ohne Namen.
+-- task
+Deklariere `curry` (Paar-Funktion zu curried) und `uncurry` (umgekehrt).
+-- start
+let curry f =
+let uncurry f =
+-- test
+check "curry" (curry (fun (a,b) -> a - b) 10 3 = 7)
+check "uncurry" (uncurry (fun a b -> a - b) (10,3) = 7)
+-- hint
+curry bekommt nach f noch x und y einzeln.
+-- sol
+let curry f = fun x y -> f (x, y)
+let uncurry f = fun (x, y) -> f x y
+-- why
+curry gibt eine Funktion zurück, die x und y nacheinander nimmt und als Paar `(x, y)` an f reicht. uncurry nimmt ein Paar, zerlegt es im Muster und wendet f auf beide einzeln an. `f x y` bedeutet `(f x) y`.
+
+== h2 | Typschema herleiten
+Methode: 1) Jedem Parameter eine Variable geben. 2) Jede Verwendung liefert eine Gleichung (`c - 1` heißt c : int; `d c` heißt d : int -> r). 3) Einsetzen. 4) Was frei bleibt, ist polymorph. Taucht das Ergebnis nur aus dem rekursiven Aufruf auf, ist es völlig frei.
+-- task
+Mock 1.2a: `let rec a b c d = let f x = d c in a f (c-1) d`
+Gib den Typ von a an (mit 'a, 'b, 'c).
+-- type
+('a -> 'b) -> int -> ('b... )
+('a -> 'b) -> int -> (int -> 'b) -> 'c
+-- hint
+f ignoriert x. b bekommt f.
+-- why
+c : int wegen c - 1. d : int -> 'b wegen d c. f : 'a -> 'b. a bekommt f als ersten Parameter, also b : 'a -> 'b. Das Ergebnis kommt nur aus der Rekursion, also 'c.
+
+== h3 | Typschema mit Listen (Mock 1.2b)
+`::` verlangt: links ein Element, rechts eine Liste desselben Typs. Beide if-Zweige haben denselben Typ.
+-- task
+`let f a b c d e = let x = (c, 1) :: e in if a e then b c :: x else d b c`
+Typ von f?
+-- type
+(('a * int) list -> bool) -> ('a -> 'a * int) -> 'a -> (('a -> 'a * int) -> 'a -> ('a * int) list) -> ('a * int) list -> ('a * int) list
+-- hint
+Fang mit c : 'a an, dann e.
+-- why
+c : 'a, also e, x : ('a * int) list. a wird auf e angewendet und steht in der Bedingung: ('a * int) list -> bool. b c steht vor ::, also b : 'a -> 'a * int. d bekommt b und c und liefert den Listentyp des anderen Zweigs.
+
+== h3b | Typtabelle (Klausur 2023, 1.2)
+Zwei Richtungen: Typ zur Deklaration herleiten, oder eine Deklaration zu einem Typ bauen. Für die zweite gilt: erzwinge jede Forderung durch eine Verwendung. `x = y` macht zwei Typen gleich, `[] @ e` macht e zur Liste, `f true` macht das Argument von f zu bool.
+-- task
+Typ von `let f a (b, c) = b (c, a c)`? Überleg dir danach auf Papier Deklarationen für 'a -> 'a -> int und (bool -> 'b list) -> 'a -> 'b list.
+-- type
+('a -> 'b) -> ('a * 'b -> 'c) * 'a -> 'c
+-- why
+c : 'a, a : 'a -> 'b, b bekommt das Paar (c, a c) : 'a * 'b und liefert 'c.
+Deklarationen für die anderen Zeilen:
+let g x y = if x = y then 0 else 1
+let h k _ = [] @ k true
+
+== h4 | iter
+`iter f n s` wendet f genau n-mal auf s an: iter f 3 s = f (f (f s)). Statt selbst zu rekursieren, überlegst du: was ist der Zustand, und wie sieht EIN Schritt aus?
+-- task
+Klausur 2023: `sqrt2 : int -> float` mit a0 = 1 und a(n+1) = a/2 + 1/a. Benutze iter, keine Rekursion. Float-Operatoren haben einen Punkt: `+.` `/.`
+-- start
+let sqrt2 (n : int) : float =
+-- norec
+-- test
+check "n=0" (sqrt2 0 = 1.0)
+check "n=1" (sqrt2 1 = 1.5)
+check "n=6" (abs_float (sqrt2 6 -. 1.41421356) < 0.0001)
+-- hint
+Zustand = a. Startwert 1.0.
+-- sol
+let sqrt2 (n : int) : float =
+  iter (fun a -> a /. 2.0 +. 1.0 /. a) n 1.0
+-- why
+Die Schrittfunktion `fun a -> ...` berechnet aus dem alten a das neue. iter führt sie n-mal aus, Start ist 1.0. `/.` und `+.` sind die Float-Varianten, `1` ohne Punkt wäre ein int und ein Typfehler.
+
+== h5 | first
+`first p n` liefert die kleinste Zahl k >= n mit p k. Das ist Suche statt Zählen. Umformulieren hilft: Wurzel(n) = (erstes k mit k*k > n) - 1.
+-- task
+Deklariere `isqrt` (ganzzahlige Wurzel) mit first, ohne Rekursion.
+-- start
+let isqrt (n : int) : int =
+-- norec
+-- test
+check "15" (isqrt 15 = 3)
+check "16" (isqrt 16 = 4)
+check "0" (isqrt 0 = 0)
+-- hint
+Prädikat: fun k -> k * k > n
+-- sol
+let isqrt (n : int) : int = first (fun k -> k * k > n) 0 - 1
+-- why
+first probiert 0, 1, 2 ... bis das Prädikat true ist. Anwendung bindet stärker als `-`, also wird erst first komplett berechnet, dann 1 abgezogen.
+
+== h6 | repeatUntil (Klausur 2023)
+Endrekursive Schleife als höherstufige Funktion: prüfe p x, sonst mach mit f x weiter.
+-- task
+`repeatUntil f p x`: erster Wert x', für den p x' gilt, nach wiederholtem Anwenden von f. Endrekursiv.
+-- start
+let rec repeatUntil f p x =
+-- test
+check "11" (repeatUntil (fun x -> x+1) (fun x -> x > 10) 0 = 11)
+check "sofort" (repeatUntil (fun x -> x*x) (fun x -> x*x > 100) 15 = 15)
+-- hint
+Zwei Fälle: p x true oder false.
+-- sol
+let rec repeatUntil f p x =
+  if p x then x
+  else repeatUntil f p (f x)
+-- why
+Typ: ('a -> 'a) -> ('a -> bool) -> 'a -> 'a. Erfüllt x schon p, ist x die Antwort. Sonst Aufruf mit `f x`. Nichts passiert danach, also endrekursiv.
+
+== h7 | iter und first aus repeatUntil
+Trick für Neudefinitionen: Zustand erweitern. Für iter brauchst du einen Zähler im Zustand: ein Paar (k, wert).
+-- task
+Klausur 2023: definiere `iter2` (= iter) und `first2` (= first) NUR mit repeatUntil, ohne Rekursion.
+-- start
+let rec repeatUntil f p x = if p x then x else repeatUntil f p (f x)
+(* darunter ohne rec *)
+let iter2 f n s =
+let first2 p n =
+-- test
+check "iter" (iter2 (fun x -> x * 2) 5 1 = 32)
+check "iter0" (iter2 (fun x -> x * 2) 0 7 = 7)
+check "first" (first2 (fun k -> k * k > 20) 0 = 5)
+-- hint
+Zustand (k, v), Schritt (k-1, f v), Stopp bei k <= 0.
+-- sol
+let rec repeatUntil f p x = if p x then x else repeatUntil f p (f x)
+let iter2 f n s =
+  snd (repeatUntil (fun (k, v) -> (k - 1, f v)) (fun (k, _) -> k <= 0) (n, s))
+let first2 p n =
+  repeatUntil (fun k -> k + 1) p n
+-- why
+first ist repeatUntil mit Schritt k+1. Bei iter enthält der Zustand die Restschritte k und den Wert v. `_` ignoriert eine Komponente, `snd` holt am Ende den Wert.
+
+== h8 | Zahlen als Funktionen (Sheet C)
+`num n f = iter f n` ist die Zahl n als "wende f n-mal an". Rechne nur mit diesem Verhalten: num n f s = f angewendet n-mal auf s.
+-- task
+Ohne iter, num, Rekursion: `back`, `add`, `mul`.
+-- start
+let num n f = iter f n
+let back g =
+let add g h =
+let mul g h =
+-- norec
+-- test
+check "back" (back (num 5) = 5)
+check "add" (back (add (num 3) (num 4)) = 7)
+check "mul" (back (mul (num 3) (num 4)) = 12)
+-- hint
+back: f = plus 1, s = 0. add und mul brauchen noch die Parameter f (add auch s).
+-- sol
+let num n f = iter f n
+let back g = g (fun x -> x + 1) 0
+let add g h = fun f s -> g f (h f s)
+let mul g h = fun f -> g (h f)
+-- why
+back zählt: n-mal plus 1 ab 0. add: erst h mal f auf s, darauf noch g mal. mul: `h f` ist "f h-mal" als eine Funktion, g wendet diesen Block g-mal an. back (num 2 (num 3)) ist übrigens 9 = 3 hoch 2.
+
+== h8b | Typschema von num (Sheet C)
+iter : ('a -> 'a) -> int -> 'a -> 'a. `num n f = iter f n` dreht nur die ersten beiden Argumente um. Der Startwert fehlt noch und bleibt im Ergebnistyp stehen.
+-- task
+Typ von `num`?
+-- type
+int -> ('a -> 'a) -> 'a -> 'a
+-- why
+n ist der zweite Parameter von iter, also int. f : 'a -> 'a. iter f n wartet noch auf den Start 'a und liefert 'a.
+
+== h9 | dfold (Sheet C)
+dfold f s n faltet die Ziffern von links nach rechts: f (... f (f s dk) ... ) d0. Rekursiv: erst alles links von der letzten Ziffer falten, dann die letzte.
+-- task
+Deklariere `dfold`, dann `digits`, `digsum` und `rev` nur mit dfold.
+-- start
+let rec dfold f s n =
+let digits n =
+let digsum n =
+let rev n =
+-- test
+check "digits" (digits 4567 = 4)
+check "digsum" (digsum 4567 = 22)
+check "rev" (rev 123 = 321)
+check "rev0" (rev 120 = 21)
+-- hint
+rev: akkumuliere ein Paar (Zahl, Stellenwert).
+-- sol
+let rec dfold f s n =
+  if n < 10 then f s n
+  else f (dfold f s (n / 10)) (n mod 10)
+let digits n = dfold (fun c _ -> c + 1) 0 n
+let digsum n = dfold (+) 0 n
+let rev n = fst (dfold (fun (a, p) d -> (a + d * p, p * 10)) (0, 1) n)
+-- why
+Typ von dfold: ('a -> int -> 'a) -> 'a -> int -> 'a. digits ignoriert die Ziffer. `(+)` ist der Operator als Funktion. rev legt jede neue Ziffer auf die nächsthöhere Stelle p, die erste (linke) Ziffer landet also bei den Einern. `fst` holt die Zahl aus dem Paar. (Sheet will "ohne Parameter binden": let digsum = dfold (+) 0.)
+
+== h10 | Primzahlen mit höherstufigen Funktionen
+Baue auf Vorhandenem auf: `for_all` über eine Zahlenliste oder eine Hilfsfunktion prüft Teiler, `first` sucht die nächste passende Zahl, `iter` wiederholt "nächste Primzahl".
+-- task
+`prime x`, `next_prime x` (erste Primzahl > x) und `nth_prime n` (n >= 1). prime darf rekursiv sein.
+-- start
+let prime x =
+let next_prime x =
+let nth_prime n =
+-- test
+check "prime" (prime 7 && not (prime 9) && not (prime 1) && prime 2)
+check "next" (next_prime 7 = 11)
+check "nth" (nth_prime 1 = 2 && nth_prime 10 = 29)
+-- hint
+prime: probiere Teiler k ab 2, solange k*k <= x. nth_prime: iter ab 1.
+-- sol
+let prime x =
+  let rec ok k = k * k > x || (x mod k <> 0 && ok (k + 1)) in
+  x >= 2 && ok 2
+let next_prime x = first prime (x + 1)
+let nth_prime n = iter next_prime n 1
+-- why
+`ok k` ist wahr, wenn ab k kein Teiler mehr möglich ist oder k nicht teilt und der Rest ok ist. `||` und `&&` brechen früh ab. `first prime (x+1)` sucht ab x+1. `iter` wendet next_prime n-mal auf 1 an: 2, 3, 5 ...
+
+# 4. Listen
+== l1 | Listen und Pattern Matching
+Eine Liste ist `[]` oder `x :: xr` (Kopf, Rest). Fast jede Listenfunktion: match mit genau diesen zwei Fällen, im zweiten rekursiv auf xr. Frage dich: Wenn ich das Ergebnis für xr schon habe, was mache ich mit x?
+-- task
+Deklariere `length` und `append` selbst.
+-- start
+let rec length xs =
+let rec append xs ys =
+-- test
+check "len" (length [1;2;3] = 3)
+check "len0" (length [] = 0)
+check "app" (append [1;2] [3] = [1;2;3])
+check "app0" (append [] [1] = [1])
+-- hint
+append: xs zerlegen, ys bleibt.
+-- sol
+let rec length xs = match xs with
+  | [] -> 0
+  | _ :: xr -> 1 + length xr
+let rec append xs ys = match xs with
+  | [] -> ys
+  | x :: xr -> x :: append xr ys
+-- why
+length: leer = 0, sonst 1 plus Länge des Rests, der Kopf ist egal (`_`). append: ist xs leer, bleibt ys. Sonst kommt x mit `::` vor das Ergebnis von append xr ys.
+
+== l2 | Folds verstehen
+`foldl f a [x1;x2;x3] = f (f (f a x1) x2) x3` (Akkumulator links, endrekursiv).
+`foldr f [x1;x2;x3] a = f x1 (f x2 (f x3 a))`.
+(Achtung: die Klausur 2023 hat bei foldl eine andere Argumentreihenfolge. Lies immer die Deklarationsseite.)
+-- task
+Werte aus: `foldl (fun a x -> a * 10 + x) 0 [1;2;3]` und `foldr (fun x a -> a * 10 + x) [1;2;3] 0`. Antwort: zwei Zahlen mit Komma.
+-- accept
+123,321
+-- why
+foldl verarbeitet 1 zuerst: 1, 12, 123. foldr rechnet innen mit 3 zuerst: 3, 32, 321.
+
+== l3 | Funktionen als Fold
+Beim foldr ersetzt du `::` durch f und `[]` durch den Startwert. Schreib f als "Kopf x, fertiges Restergebnis acc -> neues Ergebnis".
+-- task
+Ohne rec: `map'`, `filter'`, `rev'` und `member` mit foldl oder foldr.
+-- start
+let map' f xs =
+let filter' p xs =
+let rev' xs =
+let member y xs =
+-- norec
+-- test
+check "map" (map' (fun x -> x*x) [1;2;3] = [1;4;9])
+check "filter" (filter' (fun x -> x > 1) [1;2;3] = [2;3])
+check "rev" (rev' [1;2;3] = [3;2;1])
+check "member" (member 2 [1;2] && not (member 5 [1;2]))
+-- hint
+rev: foldl mit x :: acc.
+-- sol
+let map' f xs = foldr (fun x acc -> f x :: acc) xs []
+let filter' p xs = foldr (fun x acc -> if p x then x :: acc else acc) xs []
+let rev' xs = foldl (fun acc x -> x :: acc) [] xs
+let member y xs = foldl (fun found x -> found || x = y) false xs
+-- why
+map hängt `f x` statt x vorne an. filter hängt x nur an, wenn p x. rev nutzt, dass foldl von links läuft: jedes spätere Element landet weiter vorne. member merkt sich mit `||`, ob schon einmal x = y war.
+
+== l4 | scanl und scan (2023, Sheet D)
+scan liefert alle Zwischenstände von foldl, inklusive Startwert.
+-- task
+Deklariere rekursiv `scan f s xs`, z.B. scan (+) 0 [3;1;4] = [0;3;4;8].
+-- start
+let rec scan f s xs =
+-- test
+check "sum" (scan (+) 0 [3;1;4] = [0;3;4;8])
+check "leer" (scan (+) 5 [] = [5])
+-- hint
+Der aktuelle Stand s kommt immer vorne hin.
+-- sol
+let rec scan f s xs = match xs with
+  | [] -> [s]
+  | x :: xr -> s :: scan f (f s x) xr
+-- why
+Leere Liste: nur der aktuelle Stand. Sonst steht s vorne, dahinter die Stände ab `f s x`. Typ: ('a -> 'b -> 'a) -> 'a -> 'b list -> 'a list.
+
+== l5 | balanced (Sheet D)
+Klammern sind korrekt, wenn die Tiefe nie negativ wird und am Ende 0 ist. Alle Zwischenstände = scan.
+-- task
+Deklariere `balanced : string -> bool` mit scan, ohne eigene Rekursion. explode macht aus dem String eine char list.
+-- start
+let rec scan f s xs = match xs with [] -> [s] | x :: xr -> s :: scan f (f s x) xr
+let balanced w =
+-- test
+check "ok" (balanced "(()())")
+check "schlecht" (not (balanced "())("))
+check "offen" (not (balanced "(("))
+check "leer" (balanced "")
+-- hint
+for_all für "nie negativ", foldl für das letzte Element.
+-- sol
+let rec scan f s xs = match xs with [] -> [s] | x :: xr -> s :: scan f (f s x) xr
+let balanced w =
+  let ds = scan (fun d c -> if c = '(' then d + 1 else d - 1) 0 (explode w) in
+  for_all (fun d -> d >= 0) ds && foldl (fun _ d -> d) 0 ds = 0
+-- why
+ds sind die Tiefen nach jedem Zeichen. `for_all` prüft alle auf >= 0. Der foldl ignoriert den alten Wert und behält immer das neue Element, am Ende also das letzte. `&&` verlangt beides.
+
+== l6 | filter_map (Klausur 2023)
+`option` ist `None` oder `Some y`. Mit `match f x with` unterscheidest du.
+-- task
+`filter_map f xs`: alle y, für die f x = Some y. Benutze foldr, keine Rekursion.
+-- start
+let filter_map f xs =
+-- norec
+-- test
+check "gerade" (filter_map (fun x -> if x mod 2 = 0 then Some x else None) [1;2;3;4;5] = [2;4])
+check "quadrat" (filter_map (fun x -> if x mod 2 = 1 then Some (x*x) else None) [1;2;3;4;5] = [1;9;25])
+-- hint
+Bei None bleibt acc unverändert.
+-- sol
+let filter_map f xs =
+  foldr (fun x acc -> match f x with
+                      | None -> acc
+                      | Some y -> y :: acc) xs []
+-- why
+Typ: ('a -> 'b option) -> 'a list -> 'b list. Für jeden Kopf entscheidet match: None lässt das Restergebnis stehen, Some y hängt das ausgepackte y davor. Mit filter und map geht es auch: erst map f, dann die None filtern, dann auspacken.
+
+== l6b | filter_map mit filter und map (2023, 3.1.4)
+Drei Schritte hintereinander: f auf alles, die None wegwerfen, die Some auspacken.
+-- task
+`filter_map f xs` nur mit map und filter, ohne rec.
+-- start
+let filter_map f xs =
+-- norec
+-- test
+check "gerade" (filter_map (fun x -> if x mod 2 = 0 then Some x else None) [1;2;3;4;5] = [2;4])
+check "leer" (filter_map (fun _ -> (None : int option)) [1;2] = [])
+-- hint
+Von innen nach außen: map f, filter, map auspacken.
+-- sol
+let filter_map f xs =
+  map (function Some y -> y | None -> failwith "unmoeglich")
+    (filter (fun o -> o <> None) (map f xs))
+-- why
+`map f xs` liefert options. `filter` behält, was `<> None` (ungleich) ist. Das letzte map packt mit `function` aus. Der None-Fall kommt nie vor, steht aber da, damit das match vollständig ist.
+
+== l7b | Alte foldl-Reihenfolge (2023, 3.2)
+In der Klausur 2023 ist `foldl f xs s` mit f : Element -> acc -> acc. Setz die Argumente genau so ein.
+-- task
+Zweimal j/n mit Komma: (1) foldl (fun a b -> b) xr x = hd (rev (x::xr)). (2) foldl (fun a acc -> a::acc) xs [] = rev xs.
+-- accept
+n,j
+-- why
+(1): die Funktion gibt b, also den Akkumulator, zurück. Es bleibt immer x, rechts steht aber das letzte Element. (2): jedes Element wird vorne angehängt, das ist Umdrehen.
+
+== l7 | Exceptions: snd_hd und forall (2023)
+`exception SEM` deklariert, `raise SEM` wirft. Ein Muster `_ :: y :: _` trifft Listen mit mindestens zwei Elementen. Achte auf die Reihenfolge der Fälle.
+-- task
+Deklariere Exception SEM, `snd_hd` (zweites Element, sonst SEM) und rekursiv `forall`.
+-- start
+exception SEM
+let snd_hd xs =
+let rec forall f xs =
+-- test
+check "snd" (snd_hd [1;2;3] = 2)
+check "wirft" (try ignore (snd_hd [1]); false with SEM -> true)
+check "forall" (forall (fun x -> x > 0) [1;2] && not (forall (fun x -> x > 0) [1;-2]) && forall (fun _ -> false) [])
+-- hint
+Leere Liste bei forall ist true.
+-- sol
+exception SEM
+let snd_hd xs = match xs with
+  | _ :: y :: _ -> y
+  | _ -> raise SEM
+let rec forall f xs = match xs with
+  | [] -> true
+  | x :: xr -> f x && forall f xr
+-- why
+Das erste Muster greift nur bei zwei oder mehr Elementen, alles andere fällt in `_`. forall: leer ist wahr, sonst Kopf UND Rest. `&&` bricht bei false ab.
+
+== l8 | encode (Mock 4.1)
+Idee: beim Kopf x zählst du mit einer lokalen Funktion, wie oft x direkt folgt, dann encodest du den Rest.
+-- task
+`encode [1;1;2;2;2;5;1] = [(1,2);(2,3);(5,1);(1,1)]`. Keine vordefinierten Funktionen.
+-- start
+let rec encode xs =
+-- test
+check "beispiel" (encode [1;1;2;2;2;5;1;1;1] = [(1,2);(2,3);(5,1);(1,3)])
+check "leer" (encode [] = [])
+check "eins" (encode ['a'] = [('a',1)])
+-- hint
+let rec count n ys, mit Guard: y :: yr when x = y
+-- sol
+let rec encode xs = match xs with
+  | [] -> []
+  | x :: xr ->
+    let rec count n ys = match ys with
+      | y :: yr when x = y -> count (n + 1) yr
+      | _ -> (x, n) :: encode ys
+    in
+    count 1 xr
+-- why
+count startet bei 1, weil x selbst zählt. Solange der nächste Kopf gleich x ist (Guard `when x = y`), erhöht sich n. Sonst ist die Gruppe zu Ende: Paar (x, n) vorne, der unverbrauchte Rest ys wird weiter encodet.
+
+== l9 | Polynome (Mock 4.2 und 4.3)
+[2;0;-3;5] steht für 2x^3 - 3x + 5. Horner: ((2*x + 0)*x - 3)*x + 5, also genau ein foldl. Ableiten: jeder Koeffizient mal seinem Grad, der konstante Term fällt weg. Den Grad kennst du, wenn du von RECHTS zählst: foldr mit Paar (Grad, Ergebnis).
+-- task
+`eval cs x` und `diff cs` mit foldl/foldr, ohne rec.
+-- start
+let eval cs x =
+let diff cs =
+-- norec
+-- test
+check "eval" (eval [0;2;0;-3;5] 2 = 15 && eval [] 5 = 0 && eval [0;0;7] 5 = 7)
+check "diff" (diff [2;0;-3;5] = [6;0;-3])
+check "diff leer" (diff [] = [] && diff [7] = [] && diff [0;0;7] = [0;0])
+-- hint
+diff: bei Grad 0 nur den Grad erhöhen.
+-- sol
+let eval cs x = foldl (fun acc a -> acc * x + a) 0 cs
+let diff cs =
+  snd (foldr (fun a (deg, acc) ->
+                if deg = 0 then (1, acc)
+                else (deg + 1, deg * a :: acc))
+             cs (0, []))
+-- why
+eval: pro Schritt altes Ergebnis mal x plus neuer Koeffizient. diff: foldr beginnt hinten (Grad 0). Grad 0 wird verworfen, sonst kommt `deg * a` vor die Liste (`*` bindet stärker als `::`). `snd` wirft den Zähler weg.
+
+== l10 | alt (Mock 3.1)
+Welche Funktion drankommt, hängt an n mod 3. Die Liste beginnt mit dem Wert für n, endet mit dem für 0.
+-- task
+`alt f g h n` mit alt f g h 4 = [g 4; f 3; h 2; g 1; f 0]. Keine Hilfsfunktionen.
+-- start
+let rec alt f g h n =
+-- test
+check "4" (alt (fun x -> x) (fun x -> 10*x) (fun x -> 100*x) 4 = [40;3;200;10;0])
+check "0" (alt (fun x -> x+1) (fun x -> x) (fun x -> x) 0 = [1])
+-- hint
+n mod 3 = 0 ist f, 1 ist g, 2 ist h.
+-- sol
+let rec alt f g h n =
+  if n = 0 then [f 0]
+  else
+    let k = if n mod 3 = 0 then f else if n mod 3 = 1 then g else h in
+    k n :: alt f g h (n - 1)
+-- why
+Funktionen sind Werte: k ist die für dieses n passende Funktion. Sie wird angewendet und vor die Liste für n-1 gehängt. Typ: (int -> 'a) -> (int -> 'a) -> (int -> 'a) -> int -> 'a list.
+
+== l11 | alt_k (Mock 3.2)
+Verallgemeinerung: Liste von k Funktionen, Index ist n mod k. `List.nth fs i` holt die i-te.
+-- task
+`alt_k fs k n` mit alt_k [f;g;h] 3 n = alt f g h n.
+-- start
+let rec alt_k fs k n =
+-- test
+check "3" (alt_k [(fun x -> x); (fun x -> 10*x); (fun x -> 100*x)] 3 4 = [40;3;200;10;0])
+check "2" (alt_k [(fun x -> x); (fun x -> -x)] 2 3 = [-3;2;-1;0])
+-- hint
+Wie alt, nur mit List.nth.
+-- sol
+let rec alt_k fs k n =
+  let v = List.nth fs (n mod k) n in
+  if n = 0 then [v] else v :: alt_k fs k (n - 1)
+-- why
+`List.nth fs (n mod k)` liefert eine Funktion, das zweite n ist ihr Argument. Typ: (int -> 'a) list -> int -> int -> 'a list.
+
+== l12 | alt_range (Mock 3.3, schwer)
+Ohne Rekursion mit genau einem iter: alles, was sich ändert, gehört in den Zustand: (aktuelles i, restliche Funktionen, Ergebnis). Ist die Funktionsliste aufgebraucht, fängst du bei fs neu an. Du gehst von 0 bis j und sammelst erst ab l.
+-- task
+`alt_range fs k l j` mit alt_range [f;g;h] 3 2 6 = [f 6; h 5; g 4; f 3; h 2]. iter genau einmal, kein rec.
+-- start
+let alt_range fs k l j =
+-- norec
+-- test
+check "bsp" (alt_range [(fun x -> x); (fun x -> 10*x); (fun x -> 100*x)] 3 2 6 = [6;500;40;3;200])
+check "0" (alt_range [(fun x -> x+1)] 1 0 2 = [3;2;1])
+-- hint
+match rest with f :: r -> ... Wenn r leer ist, nimm wieder fs.
+-- sol
+let alt_range fs k l j =
+  let step (i, rest, acc) = match rest with
+    | [] -> invalid_arg "leer"
+    | f :: r ->
+      (i + 1,
+       (if (i + 1) mod k = 0 then fs else r),
+       (if i >= l then f i :: acc else acc))
+  in
+  let (_, _, res) = iter step (j + 1) (0, fs, []) in
+  res
+-- why
+step verarbeitet die Zahl i mit dem Kopf f. Nach k Schritten wird die Funktionsliste zurückgesetzt. Erst ab i >= l wird gesammelt. j+1 Schritte decken 0 bis j ab. Weil vorne angehängt wird, steht j am Anfang.
+
+== l13 | Würfel (Sheet D)
+Ein Würfel ist eine Liste, Position k = Anzahl Seiten mit k Augen. pips: Summe k * c (Fold mit Zähler). either: positionsweise addieren. both: für jede Position k in d2 mit Anzahl c: d1 mit c multiplizieren, um k Nullen verschieben, alles addieren.
+-- task
+`pips`, `either` und `both` (pips und both ohne rec, either darf rekursiv).
+-- start
+let pips d =
+let rec either a b =
+let both d1 d2 =
+-- test
+check "pips" (pips [0;1;1;1;1;1;1] = 21)
+check "either" (either [1;1] [0;1;1;1;1;1;1] = [1;2;1;1;1;1;1])
+check "both1" (both [1;1] [1;1] = [1;2;1])
+check "both2" (both [1;1;1] [0;1;2] = [0;1;3;3;2])
+-- hint
+Verschieben um k: iter (fun l -> 0 :: l) k
+-- sol
+let pips d = fst (foldl (fun (s, k) c -> (s + k * c, k + 1)) (0, 0) d)
+let rec either a b = match a, b with
+  | [], l -> l
+  | l, [] -> l
+  | x :: xr, y :: yr -> (x + y) :: either xr yr
+let both d1 d2 =
+  fst (foldl (fun (acc, k) c ->
+    let part = iter (fun l -> 0 :: l) k (map (fun a -> a * c) d1) in
+    (either acc part, k + 1)) ([], 0) d2)
+-- why
+pips führt (Summe, Position) mit. either matcht beide Listen gleichzeitig, ist eine leer, bleibt die andere. both: `map` skaliert d1 mit c, `iter` setzt k Nullen davor, `either` addiert auf das bisherige Ergebnis. (Das Sheet verlangt auch bei pips und both nur Fold.)
+
+== l14 | Strings in Listen wandeln
+Strings bearbeitest du als char list: `explode` hin, `implode` zurück. `Char.code c - Char.code '0'` macht aus einem Ziffernzeichen die Zahl.
+-- task
+`reverse : string -> string` und `to_int : string -> int` (nur Ziffern, sonst failwith).
+-- start
+let reverse s =
+let to_int s =
+-- test
+check "rev" (reverse "hut" = "tuh")
+check "int" (to_int "123" = 123)
+check "fehler" (try ignore (to_int "1a"); false with Failure _ -> true)
+-- hint
+to_int ist ein foldl: acc * 10 + Ziffer.
+-- sol
+let reverse s = implode (rev (explode s))
+let to_int s =
+  foldl (fun acc c ->
+    if c < '0' || c > '9' then failwith "out of domain"
+    else acc * 10 + (Char.code c - Char.code '0')) 0 (explode s)
+-- why
+reverse: zerlegen, Liste drehen, zusammensetzen. to_int liest von links, verschiebt acc um eine Stelle und addiert die neue Ziffer. Zeichen lassen sich mit `<` vergleichen. `failwith` wirft Failure.
+
+# 5. Sortieren
+== o1 | Insertion Sort
+Erst insert: füge x in eine SORTIERTE Liste ein. Dann isort: foldl insert [] xs. Aufsteigende Eingabe ist der Worst Case (O(n²)), absteigende der Best Case (O(n)).
+-- task
+`insert ys x` und `isort xs`.
+-- start
+let rec insert ys x =
+let isort xs =
+-- test
+check "insert" (insert [1;3;5] 4 = [1;3;4;5])
+check "isort" (isort [3;1;4;1;2] = [1;1;2;3;4])
+-- hint
+Solange x > y, behalte y und geh weiter.
+-- sol
+let rec insert ys x = match ys with
+  | y :: yr when x > y -> y :: insert yr x
+  | _ -> x :: ys
+let isort xs = foldl insert [] xs
+-- why
+Ist x größer als der Kopf, bleibt der Kopf vorne und x wird in den Rest eingefügt. Sonst (auch bei leerer Liste) kommt x ganz vorne hin. foldl fügt alle Elemente nacheinander ein.
+
+== o2 | Merge Sort
+Teilen, beide Hälften sortieren, mergen. O(n log n). split verteilt abwechselnd durch Tauschen der beiden Akkumulatoren.
+-- task
+`split`, `merge`, `msort`.
+-- start
+let split xs =
+let rec merge xs ys =
+let rec msort xs =
+-- test
+check "split" (let (a,b) = split [1;2;3;4] in length a = 2 && length b = 2)
+check "merge" (merge [2;5] [1;3] = [1;2;3;5])
+check "msort" (msort [5;6;6;4;3;2;1] = [1;2;3;4;5;6;6])
+check "leer" (msort [] = [])
+-- hint
+msort braucht Basisfälle für 0 UND 1 Element.
+-- sol
+let split xs = foldl (fun (ys, zs) x -> (zs, x :: ys)) ([], []) xs
+let rec merge xs ys = match xs, ys with
+  | [], l -> l
+  | l, [] -> l
+  | x :: xr, y :: yr ->
+    if x <= y then x :: merge xr ys else y :: merge xs yr
+let rec msort xs = match xs with
+  | [] -> []
+  | [x] -> [x]
+  | _ -> let (a, b) = split xs in merge (msort a) (msort b)
+-- why
+split hängt x vor ys und vertauscht, so wechseln die Seiten. merge nimmt immer den kleineren Kopf. Ohne den Fall [x] würde msort sich endlos mit derselben Liste aufrufen.
+
+== o3 | multiset (Sheet E)
+Ergebnis (Anzahl, Element), sortiert nach Element. Idee: ein insert, das beim gleichen Element hochzählt. Erlaubt sind nur foldl, foldr, fst, snd.
+-- task
+`multiset [5;1;4;1] = [(2,1);(1,4);(1,5)]`
+-- start
+let multiset xs =
+-- test
+check "bsp" (multiset [5;1;4;1] = [(2,1);(1,4);(1,5)])
+check "leer" (multiset ([] : int list) = [])
+-- hint
+Lokales rec ins x l mit drei Fällen: kleiner, gleich, größer.
+-- sol
+let multiset xs =
+  let rec ins l x = match l with
+    | [] -> [(1, x)]
+    | (n, y) :: r ->
+      if x < y then (1, x) :: l
+      else if x = y then (n + 1, y) :: r
+      else (n, y) :: ins r x
+  in
+  foldl ins [] xs
+-- why
+Die Ergebnisliste bleibt nach Element sortiert. Kleiner: neuer Eintrag davor. Gleich: Zähler plus 1. Größer: weiter hinten suchen. foldl schiebt jedes x einmal hinein.
+
+== o4 | ltrp (Sheet E)
+Du suchst drei BENACHBARTE Elemente a < b < c. Mit Fold ohne Rekursion: merke dir die letzten beiden Elemente und ob schon gefunden.
+-- task
+`ltrp : int list -> bool` mit Fold, ohne rec.
+-- start
+let ltrp xs =
+-- norec
+-- test
+check "ja" (ltrp [5;1;2;3;0])
+check "nein" (not (ltrp [1;3;2;4;3]))
+check "kurz" (not (ltrp [1;2]))
+check "negativ" (ltrp [-9;-5;-1])
+-- hint
+Zustand: (a, b, gefunden) mit a, b als option.
+-- sol
+let ltrp xs =
+  let step (a, b, found) c =
+    let hit = match a, b with
+      | Some a, Some b -> a < b && b < c
+      | _ -> false
+    in
+    (b, Some c, found || hit)
+  in
+  let (_, _, r) = foldl step (None, None, false) xs in
+  r
+-- why
+`option` löst das Problem, dass am Anfang noch keine Vorgänger da sind. Jeder Schritt prüft die letzten zwei plus c, dann rücken die Werte nach: (b, Some c).
+
+== o5 | Quicksort
+partition teilt nach einem Pivot in kleiner und größer-gleich. qsort sortiert beide Teile und setzt das Pivot dazwischen.
+-- task
+`partition x xs` (mit foldl) und `qsort`.
+-- start
+let partition x xs =
+let rec qsort xs =
+-- test
+check "part" (let (a,b) = partition 3 [1;5;3;2] in List.sort compare a = [1;2] && List.sort compare b = [3;5])
+check "sort" (qsort [3;1;4;1;5] = [1;1;3;4;5] && qsort [] = [])
+-- hint
+Akkumulator ist ein Paar von Listen.
+-- sol
+let partition x xs =
+  foldl (fun (us, vs) y -> if y < x then (y :: us, vs) else (us, y :: vs)) ([], []) xs
+let rec qsort xs = match xs with
+  | [] -> []
+  | x :: xr ->
+    let (us, vs) = partition x xr in
+    qsort us @ [x] @ qsort vs
+-- why
+partition verteilt jedes y auf eine der beiden Listen. qsort nimmt den Kopf als Pivot, partitioniert nur den REST (sonst keine Verkleinerung) und verkettet mit `@`.
+
+== o6 | Lexikographische Ordnung
+Vergleichsfunktionen liefern negativ, 0 oder positiv. Bei Listen entscheidet die erste ungleiche Position, eine kürzere Liste, die sonst gleich ist, kommt zuerst.
+-- task
+`lex cmp xs ys` mit Ergebnis -1, 0, 1 (oder dem Wert von cmp).
+-- start
+let rec lex cmp xs ys =
+-- test
+check "gleich" (lex compare [1;2] [1;2] = 0)
+check "kurz" (lex compare [1;2] [1;2;3] < 0 && lex compare [1] [] > 0)
+check "erste" (lex compare [2] [1;9;9] > 0)
+-- hint
+match xs, ys mit vier Fällen.
+-- sol
+let rec lex cmp xs ys = match xs, ys with
+  | [], [] -> 0
+  | [], _ -> -1
+  | _, [] -> 1
+  | x :: xr, y :: yr ->
+    let c = cmp x y in
+    if c <> 0 then c else lex cmp xr yr
+-- why
+Man matcht beide Listen als Paar. Nur bei Gleichstand der Köpfe (c = 0) wird weiterverglichen.
+
+# 6. Konstruktortypen
+== k1 | Eigene Typen
+`type t = A | B of int * string` legt Konstruktoren fest. Funktionen darüber: ein match-Fall pro Konstruktor. Rekursive Typen bekommen rekursive Funktionen.
+-- task
+Sheet F: `type doll = Solid of int | Hollow of int * doll`. Schreib `count`, `inner` und ein KORREKTES `fits` (jede Puppe größer als die direkt darin).
+-- start
+type doll = Solid of int | Hollow of int * doll
+let size d = match d with Solid n | Hollow (n, _) -> n
+let rec count d =
+let rec inner d =
+let rec fits d =
+-- test
+check "count" (count (Hollow (9, Hollow (4, Solid 2))) = 3)
+check "inner" (inner (Hollow (9, Hollow (4, Solid 2))) = 2)
+check "fits" (fits (Hollow (9, Hollow (4, Solid 2))))
+check "falle" (not (fits (Hollow (1, Hollow (5, Solid 2)))))
+-- hint
+fits: vergleiche n mit size e und prüfe e weiter.
+-- sol
+type doll = Solid of int | Hollow of int * doll
+let size d = match d with Solid n | Hollow (n, _) -> n
+let rec count d = match d with
+  | Solid _ -> 1
+  | Hollow (_, e) -> 1 + count e
+let rec inner d = match d with
+  | Solid n -> n
+  | Hollow (_, e) -> inner e
+let rec fits d = match d with
+  | Solid _ -> true
+  | Hollow (n, e) -> n > size e && fits e
+-- why
+count zählt jede Hülle plus die innerste. inner läuft bis Solid durch. Dieters Fehler: `fits e` ohne Vergleich. Richtig sind beide Bedingungen mit `&&`.
+
+== k2 | Pattern-Matcher (Sheet F)
+rests r cs ist die Liste ALLER möglichen Reste. Seq: für jeden Rest von a weiter mit b (map, dann flatten). Alt: beide Listen aneinander (@). Opt: Reste von a, plus cs selbst.
+-- task
+Vervollständige rests. `List.concat` = flatten.
+-- start
+type re = Chr of char | Any | Seq of re * re | Alt of re * re | Opt of re
+let rec rests r cs = match r with
+  | Chr c -> (match cs with x :: xr when x = c -> [xr] | _ -> [])
+  | Any -> (match cs with _ :: xr -> [xr] | [] -> [])
+-- test
+check "alt" (rests (Alt (Chr 'a', Seq (Chr 'a', Chr 'b'))) ['a';'b';'c'] = [['b';'c'];['c']])
+check "opt" (List.sort compare (rests (Seq (Opt (Chr 'a'), Any)) ['a';'b']) = [[];['b']])
+check "backtrack" (List.mem [] (rests (Seq (Opt (Chr 'a'), Chr 'a')) ['a']))
+-- hint
+Nimm nie nur das erste Ergebnis.
+-- sol
+type re = Chr of char | Any | Seq of re * re | Alt of re * re | Opt of re
+let rec rests r cs = match r with
+  | Chr c -> (match cs with x :: xr when x = c -> [xr] | _ -> [])
+  | Any -> (match cs with _ :: xr -> [xr] | [] -> [])
+  | Seq (a, b) -> List.concat (map (rests b) (rests a cs))
+  | Alt (a, b) -> rests a cs @ rests b cs
+  | Opt a -> rests a cs @ [cs]
+-- why
+`map (rests b)` wendet b auf jeden Rest an, das gibt eine Liste von Listen, `List.concat` macht sie flach. Star (Opt a) würde nicht terminieren: Opt kann ohne Zeichenverbrauch gelingen, Star ruft sich mit demselben cs wieder auf.
+
+== k3 | Pilze: Typen und Zählen (Mock 5.1, 5.2)
+Jede Aufzählung im Text wird ein Konstruktor. "Liste von patches" wird `patch list`. Über die Liste summierst du mit foldl.
+-- task
+Deklariere `quality` (Yummy, Yucky, Poisonous), `patch` (Empty, Mushroom von Name, Qualität, Gramm, Cluster aus zwei patches, FairyRing aus Liste) und `count_quality q p`.
+-- start
+type quality =
+type patch =
+let rec count_quality q p =
+-- test
+check "zaehlen" (count_quality Yummy (Cluster (Mushroom ("a", Yummy, 3), FairyRing [Empty; Mushroom ("b", Yummy, 1); Mushroom ("c", Yucky, 1)])) = 2)
+check "leer" (count_quality Yucky Empty = 0)
+-- hint
+FairyRing: foldl (fun acc x -> acc + count_quality q x) 0 ps
+-- sol
+type quality = Yummy | Yucky | Poisonous
+type patch =
+  | Empty
+  | Mushroom of string * quality * int
+  | Cluster of patch * patch
+  | FairyRing of patch list
+let rec count_quality q p = match p with
+  | Empty -> 0
+  | Mushroom (_, q', _) -> if q' = q then 1 else 0
+  | Cluster (a, b) -> count_quality q a + count_quality q b
+  | FairyRing ps -> foldl (fun acc x -> acc + count_quality q x) 0 ps
+-- why
+Ein Fall pro Konstruktor. Blätter liefern direkt eine Zahl, Cluster addiert zwei rekursive Aufrufe, FairyRing summiert per foldl über alle.
+
+== k4 | Pilze: good_patch (Mock 5.3)
+Zerlege die Bedingung in Teile: kein giftiger, Yummy >= 2 * Yucky (Anzahl), Gramm an Yummy >= g. Für die Gramm brauchst du eine eigene rekursive Funktion.
+-- task
+`good_patch p g : bool`
+-- start
+type quality = Yummy | Yucky | Poisonous
+type patch = Empty | Mushroom of string * quality * int | Cluster of patch * patch | FairyRing of patch list
+let rec count_quality q p = match p with
+  | Empty -> 0
+  | Mushroom (_, q', _) -> if q' = q then 1 else 0
+  | Cluster (a, b) -> count_quality q a + count_quality q b
+  | FairyRing ps -> foldl (fun acc x -> acc + count_quality q x) 0 ps
+let good_patch p g =
+-- test
+check "gut" (good_patch (Mushroom ("a", Yummy, 50)) 50)
+check "zuwenig" (not (good_patch (Mushroom ("a", Yummy, 5)) 50))
+check "gift" (not (good_patch (Cluster (Mushroom ("a", Yummy, 90), Mushroom ("x", Poisonous, 1))) 10))
+check "yucky" (not (good_patch (Cluster (Mushroom ("a", Yummy, 90), Mushroom ("y", Yucky, 1))) 10))
+-- hint
+let rec grams p = ... wie count_quality.
+-- sol
+type quality = Yummy | Yucky | Poisonous
+type patch = Empty | Mushroom of string * quality * int | Cluster of patch * patch | FairyRing of patch list
+let rec count_quality q p = match p with
+  | Empty -> 0
+  | Mushroom (_, q', _) -> if q' = q then 1 else 0
+  | Cluster (a, b) -> count_quality q a + count_quality q b
+  | FairyRing ps -> foldl (fun acc x -> acc + count_quality q x) 0 ps
+let good_patch p g =
+  let rec grams p = match p with
+    | Empty -> 0
+    | Mushroom (_, q, w) -> if q = Yummy then w else 0
+    | Cluster (a, b) -> grams a + grams b
+    | FairyRing ps -> foldl (fun acc x -> acc + grams x) 0 ps
+  in
+  count_quality Poisonous p = 0
+  && count_quality Yummy p >= 2 * count_quality Yucky p
+  && grams p >= g
+-- why
+grams hat dieselbe Struktur wie count_quality, addiert aber das Gewicht. Die drei Bedingungen sind mit `&&` verknüpft, eine falsche reicht.
+
+== k5 | Pilze: collect (Mock 5.4, schwer)
+Du gibst ein Paar zurück: (gefundener Pilz oder Empty, neuer patch). Nach dem ersten Fund darfst du nicht weiter entfernen.
+-- task
+`collect name p : patch * patch`
+-- start
+type quality = Yummy | Yucky | Poisonous
+type patch = Empty | Mushroom of string * quality * int | Cluster of patch * patch | FairyRing of patch list
+let rec collect name p =
+-- test
+check "einer" (let m = Mushroom ("a", Yummy, 1) in collect "a" m = (m, Empty))
+check "nur einer" (let m = Mushroom ("a", Yummy, 1) in let (f, r) = collect "a" (Cluster (m, m)) in f = m && (r = Cluster (Empty, m) || r = Cluster (m, Empty)))
+check "keiner" (collect "z" (FairyRing [Empty]) = (Empty, FairyRing [Empty]))
+check "ring" (let m = Mushroom ("a", Yummy, 1) in let (f, r) = collect "a" (FairyRing [Empty; m; m]) in f = m && (r = FairyRing [Empty; Empty; m] || r = FairyRing [Empty; m; Empty]))
+-- hint
+Für den Ring: eine zweite, mit and verbundene Funktion über die Liste.
+-- sol
+type quality = Yummy | Yucky | Poisonous
+type patch = Empty | Mushroom of string * quality * int | Cluster of patch * patch | FairyRing of patch list
+let rec collect name p = match p with
+  | Empty -> (Empty, Empty)
+  | Mushroom (n, _, _) -> if n = name then (p, Empty) else (Empty, p)
+  | Cluster (a, b) ->
+    let (m, a') = collect name a in
+    if m <> Empty then (m, Cluster (a', b))
+    else let (m, b') = collect name b in (m, Cluster (a, b'))
+  | FairyRing ps ->
+    let (m, ps') = collect_list name ps in (m, FairyRing ps')
+and collect_list name ps = match ps with
+  | [] -> (Empty, [])
+  | x :: xr ->
+    let (m, x') = collect name x in
+    if m <> Empty then (m, x' :: xr)
+    else let (m, xr') = collect_list name xr in (m, x :: xr')
+-- why
+Cluster: erst links suchen, nur wenn nichts da war (m = Empty) rechts. `and` verbindet zwei sich gegenseitig rufende Funktionen. collect_list bricht beim ersten Fund ab und lässt den Rest unverändert. (Die Mock-Lösung nutzt foldr und entfernt dadurch den LETZTEN Treffer, die Aufgabe erlaubt beides; die Tests akzeptieren jeden.)
+
+== k6 | Exceptions fangen: Duplikate
+`try e with E -> ersatz` fängt die Exception E. Trick aus der Vorlesung: eine Vergleichsfunktion, die bei Gleichheit wirft, dann sortieren. Wird geworfen, gibt es ein Duplikat.
+-- task
+`has_duplicate xs` mit `List.sort` und einer lokalen Exception.
+-- start
+let has_duplicate xs =
+-- test
+check "ja" (has_duplicate [1;2;3;2])
+check "nein" (not (has_duplicate [3;1;2]) && not (has_duplicate []))
+-- hint
+let exception Dup in ... try ignore (List.sort cmp xs); false with Dup -> true
+-- sol
+let has_duplicate xs =
+  let exception Dup in
+  let cmp x y = match compare x y with 0 -> raise Dup | v -> v in
+  try ignore (List.sort cmp xs); false with Dup -> true
+-- why
+`let exception` deklariert lokal. cmp reicht das Ergebnis durch, außer bei 0. `ignore` wirft die sortierte Liste weg, `;` führt danach false aus. Beim Sortieren müssen gleiche Elemente irgendwann verglichen werden.
+
+== k7 | Arithmetische Ausdrücke
+Ein Ausdruck ist ein Baum: `C` Konstante, `V` Variable, `A` Plus, `M` Mal. Eine Umgebung ist eine Funktion von Namen auf Werte.
+-- task
+`eval env e` und `vars e` (alle Variablenvorkommen von links nach rechts).
+-- start
+type exp = C of int | V of string | A of exp * exp | M of exp * exp
+let rec eval env e =
+let rec vars e =
+-- test
+check "eval" (eval (fun x -> if x = "x" then 5 else 3) (M (A (M (C 2, V "x"), V "y"), A (V "x", C 3))) = 104)
+check "vars" (vars (A (V "x", M (V "y", V "x"))) = ["x";"y";"x"])
+-- hint
+Ein Fall pro Konstruktor.
+-- sol
+type exp = C of int | V of string | A of exp * exp | M of exp * exp
+let rec eval env e = match e with
+  | C c -> c
+  | V v -> env v
+  | A (a, b) -> eval env a + eval env b
+  | M (a, b) -> eval env a * eval env b
+let rec vars e = match e with
+  | C _ -> []
+  | V v -> [v]
+  | A (a, b) | M (a, b) -> vars a @ vars b
+-- why
+Strukturelle Rekursion: für jeden Teilausdruck ein rekursiver Aufruf. `env v` schlägt den Wert nach. `A (a,b) | M (a,b)` ist ein Oder-Muster für zwei Fälle mit gleichem Rumpf.
+
+== k8 | Symbolisches Ableiten
+Regeln: c' = 0, x' = 1, (u+v)' = u' + v', (u*v)' = u'*v + u*v'. Jede Regel ist ein match-Fall.
+-- task
+`derive e` nach X (ohne Vereinfachen, genau nach den Regeln).
+-- start
+type exp = C of int | X | A of exp * exp | M of exp * exp
+let rec derive e =
+-- test
+check "konstante" (derive (C 7) = C 0)
+check "x" (derive X = C 1)
+check "summe" (derive (A (X, C 2)) = A (C 1, C 0))
+check "produkt" (derive (M (X, X)) = A (M (C 1, X), M (X, C 1)))
+-- hint
+Bei M brauchst du u, v UND ihre Ableitungen.
+-- sol
+type exp = C of int | X | A of exp * exp | M of exp * exp
+let rec derive e = match e with
+  | C _ -> C 0
+  | X -> C 1
+  | A (u, v) -> A (derive u, derive v)
+  | M (u, v) -> A (M (derive u, v), M (u, derive v))
+-- why
+Das Ergebnis ist wieder ein Ausdruck, also baust du mit Konstruktoren, gerechnet wird nichts.
+
+# 7. Bäume
+== b1 | size, depth, breadth
+`type tree = T of tree list`. size = Knoten, depth = längster Weg in Kanten, breadth = Blätter. Muster: Rekursion über die Kinderliste mit map, dann foldl zum Zusammenfassen.
+-- task
+Schreib `size`, `depth`, `breadth` (ohne tfold).
+-- start
+let rec size (T ts) =
+let rec depth (T ts) =
+let rec breadth (T ts) =
+-- test
+check "size" (size (T [T [T[];T[]]; T [T [T[]]]]) = 7)
+check "depth" (depth (T [T [T[];T[]]; T [T [T[]]]]) = 3 && depth (T []) = 0)
+check "breadth" (breadth (T [T [T[];T[]]; T [T [T[]]]]) = 3 && breadth (T []) = 1)
+-- hint
+depth: foldl max (-1) über die Tiefen der Kinder, plus 1.
+-- sol
+let rec size (T ts) = foldl (+) 1 (map size ts)
+let rec depth (T ts) = 1 + foldl max (-1) (map depth ts)
+let rec breadth (T ts) =
+  if ts = [] then 1 else foldl (+) 0 (map breadth ts)
+-- why
+size: 1 für den Knoten plus die Größen der Kinder. depth: mit Startwert -1 ergibt ein Blatt 1 + (-1) = 0. breadth: nur Blätter zählen 1, innere Knoten summieren.
+
+== b2 | depth_equals_breadth (Mock 6.2, 6.3)
+6.3 verlangt die Eigenschaft für ALLE Teilbäume: dieser Baum UND rekursiv alle Kinder (for_all).
+-- task
+`depth_equals_breadth` und `deb_subtrees`, ohne tfold.
+-- start
+let rec depth (T ts) = 1 + foldl max (-1) (map depth ts)
+let rec breadth (T ts) = if ts = [] then 1 else foldl (+) 0 (map breadth ts)
+let depth_equals_breadth t =
+let rec deb_subtrees (T ts) =
+-- test
+check "deb" (depth_equals_breadth (T[T[T[];T[]];T[T[T[]]]]))
+check "nicht" (not (depth_equals_breadth (T[])))
+check "sub" (not (deb_subtrees (T[T[T[];T[]];T[T[T[]]]])))
+check "sub ja" (deb_subtrees (T [T [T [] ] ]) = false)
+-- hint
+Ein Blatt hat depth 0 und breadth 1.
+-- sol
+let rec depth (T ts) = 1 + foldl max (-1) (map depth ts)
+let rec breadth (T ts) = if ts = [] then 1 else foldl (+) 0 (map breadth ts)
+let depth_equals_breadth t = depth t = breadth t
+let rec deb_subtrees (T ts) =
+  depth_equals_breadth (T ts) && for_all deb_subtrees ts
+-- why
+Das erste `=` ist die Definition, das zweite der Vergleich, der den bool liefert. Weil ein Blatt nie depth = breadth hat, ist deb_subtrees für jeden Baum false. Genau so steht es in der Aufgabe.
+
+== b3 | tfold und mirror
+`tfold f (T ts) = f (map (tfold f) ts)`. f bekommt die fertigen Ergebnisse der Kinder als Liste. Denk nur an EINEN Knoten.
+-- task
+Mit tfold, ohne rec: `tsize`, `tdepth`, `mirror`.
+-- start
+let tsize t =
+let tdepth t =
+let mirror t =
+-- norec
+-- test
+check "size" (tsize (T [T[]; T[T[]]]) = 4)
+check "depth" (tdepth (T [T[]; T[T[]]]) = 2)
+check "mirror" (mirror (T [T[]; T[T[]]]) = T [T[T[]]; T[]])
+-- hint
+mirror: rev und wieder T drum.
+-- sol
+let tsize t = tfold (fun rs -> foldl (+) 1 rs) t
+let tdepth t = tfold (fun rs -> 1 + foldl max (-1) rs) t
+let mirror t = tfold (fun rs -> T (rev rs)) t
+-- why
+rs sind die Ergebnisse der Kinder: Größen, Tiefen oder schon gespiegelte Bäume. mirror dreht nur noch deren Reihenfolge um.
+
+== b4 | Dateisystem (Klausur 2023 Aufgabe 4)
+`type 'a fs = Dir of string * 'a fs list | File of 'a`. Wie tree, aber mit zwei Konstruktoren. Lexikographisch vergleichen: erst Kriterium 1, nur bei Gleichstand Kriterium 2.
+-- task
+`count` (Dateien), `depth` (Verzeichnistiefe: File 0, leeres Dir 1), `lex_le a b` ohne rec.
+-- start
+type 'a fs = Dir of string * 'a fs list | File of 'a
+let rec count f =
+let rec depth f =
+let lex_le a b =
+-- test
+check "count" (count (Dir ("home", [Dir ("m", [File 1; File 2]); File 3])) = 3)
+check "depth" (depth (Dir ("home", [Dir ("m", [File 1; File 2]); File 3])) = 2 && depth (Dir ("etc", [])) = 1 && depth (File 42) = 0)
+check "le" (not (lex_le (Dir ("h", [File 1])) (Dir ("etc", []))))
+check "gleich" (lex_le (File 1) (File 2))
+-- hint
+depth eines Dir: 1 + Maximum der Kinder mit Startwert 0.
+-- sol
+type 'a fs = Dir of string * 'a fs list | File of 'a
+let rec count f = match f with
+  | File _ -> 1
+  | Dir (_, l) -> foldl (fun a x -> a + count x) 0 l
+let rec depth f = match f with
+  | File _ -> 0
+  | Dir (_, l) -> 1 + foldl (fun a x -> max a (depth x)) 0 l
+let lex_le a b =
+  count a < count b || (count a = count b && depth a <= depth b)
+-- why
+Startwert 0 sorgt dafür, dass ein leeres Dir Tiefe 1 hat. lex_le: weniger Dateien reicht allein, bei gleich vielen entscheidet die Tiefe mit `<=`.
+
+== b5 | Pre- und Post-Projektion
+`type 'a ltree = L of 'a * 'a ltree list`. pre: Label, dann die Kinder von links. post: Kinder, dann Label. concat macht aus den Teillisten eine.
+-- task
+Schreib `prep` und `pop`. (Klausur 2023 fragt das am Verzeichnisbaum: gleiche Regel.)
+-- start
+let rec prep (L (x, ts)) =
+let rec pop (L (x, ts)) =
+-- test
+check "pre" (prep (L (1, [L (2, [L (3, [])]); L (4, [])])) = [1;2;3;4])
+check "post" (pop (L (1, [L (2, [L (3, [])]); L (4, [])])) = [3;2;4;1])
+-- hint
+concat (map prep ts)
+-- sol
+let rec prep (L (x, ts)) = x :: concat (map prep ts)
+let rec pop (L (x, ts)) = concat (map pop ts) @ [x]
+-- why
+map liefert pro Kind eine Liste, concat hängt sie in Reihenfolge aneinander. Pre setzt x mit `::` davor, post hängt `[x]` mit `@` dahinter.
+
+== b6 | Wahr oder falsch (Klausur 2023)
+Merke: Bei tfold f ist f [] der Basisfall. foldl ist endrekursiv, foldr nicht. Eine Grammatik ist mehrdeutig, wenn ein Wort zwei verschiedene SYNTAXBÄUME hat (verschiedene Ableitungsreihenfolgen allein reichen nicht). 'a -> 'b kann man nur durch Divergenz oder Exception "definieren", das geht aber.
+-- task
+Fünf Antworten als j/n mit Komma: (1) f [] ist der Basisfall bei tfold f. (2) foldl und foldr sind endrekursiv. (3) Mehrere Ableitungen heißen mehrdeutig. (4) Man kann f : 'a -> 'b definieren. (5) type 'a result = Ok of 'a | Error of string enthält ein Resultat ZUSAMMEN mit einer Nachricht.
+-- accept
+j,n,n,j,n
+-- why
+(4): let rec f x = f x hat den Typ 'a -> 'b. (5): ein Wert ist entweder Ok ODER Error, nie beides.
+
+== b7 | Sortieren mit eigener Ordnung (2023, 4.4)
+`gisort : ('a -> 'a -> bool) -> 'a list -> 'a list` ist Insertion Sort, dem du die Ordnung als Funktion gibst. Du übergibst also nur dein lex_le und eine Liste.
+-- task
+Sortiere F1, F2 (in f1, f2 gegeben) und F3 = Dir X mit File 42 und dem Unterverzeichnis Dir B (darin File 007 und File 24). Schreib die Deklaration von f3 und den Aufruf.
+-- self
+let f3 = Dir ("X", [File 42; Dir ("B", [File 007; File 24])])
+let sorted = gisort lex_le [f1; f2; f3]
+
+lex_le wird ohne Argumente übergeben, gisort ruft es selbst auf. Die genaue Verschachtelung liest du in der Klausur aus der Zeichnung ab.
+
+== b8 | Adressen
+Eine Adresse ist eine Liste von Kindpositionen ab 0. `List.nth ts k` liefert Kind k. Ungültig heißt: nth wirft.
+-- task
+`subtree t a` (rekursiv) und `valid t a : bool`.
+-- start
+let rec subtree (T ts) a =
+let valid t a =
+-- test
+check "wurzel" (subtree (T [T []]) [] = T [T []])
+check "tief" (subtree (T [T []; T [T []; T [T []]]]) [1;1] = T [T []])
+check "valid" (valid (T [T []]) [0] && not (valid (T [T []]) [1]) && not (valid (T []) [0]))
+-- hint
+valid: try ... with Failure _ -> false
+-- sol
+let rec subtree (T ts) a = match a with
+  | [] -> T ts
+  | k :: r -> subtree (List.nth ts k) r
+let valid t a =
+  try ignore (subtree t a); true with Failure _ -> false
+-- why
+Leere Adresse: fertig. Sonst ins k-te Kind absteigen. `List.nth` wirft Failure, wenn es die Position nicht gibt, das fängt valid.
+
+== b9 | Balanciertheit
+Balanciert: alle Blätter gleich tief. Äquivalent: alle Kinder sind balanciert und gleich tief. Berechne die Tiefe und wirf eine Exception, sobald zwei Tiefen verschieden sind.
+-- task
+`balanced t : bool`
+-- start
+let balanced t =
+-- test
+check "blatt" (balanced (T []))
+check "ja" (balanced (T [T [T []]; T [T []; T []]]))
+check "nein" (not (balanced (T [T []; T [T []]])))
+-- hint
+let rec d (T ts) = match ts with [] -> 0 | c :: cr -> 1 + foldl check (d c) (map d cr)
+-- sol
+let balanced t =
+  let exception Unbalanced in
+  let same n m = if n = m then n else raise Unbalanced in
+  let rec d (T ts) = match ts with
+    | [] -> 0
+    | c :: cr -> 1 + foldl same (d c) (map d cr)
+  in
+  try ignore (d t); true with Unbalanced -> false
+-- why
+d liefert die Tiefe. foldl startet mit der Tiefe des ersten Kindes und verlangt von jedem weiteren dieselbe. Jede Abweichung an beliebiger Stelle wirft bis nach außen.
+
+== p1 | scanl (Klausur 2023, 1.2)
+Hier liest du fremden Code: a ist der Akkumulator, x der Kopf.
+-- task
+`let rec scanl f a xs = match xs with [] -> [a] | x::xr -> let b = f a x in a :: scanl f b xr`
+Allgemeinster Typ? Und überleg dir das Ergebnis von scanl (+) 0 [1;2;3;4;5].
+-- type
+('a -> 'b -> 'a) -> 'a -> 'b list -> 'a list
+-- why
+a und b haben den Akkumulatortyp, x den Elementtyp. Ergebnis des Aufrufs: [0;1;3;6;10;15].
+
+== b7b | Wozu option? (2023, 4.6)
+Eine gute Antwort nennt: wann, warum, ein Beispiel.
+-- task
+Beschreibe in ein paar Sätzen, wann man option benutzt, mit Beispiel.
+-- self
+option benutzt man, wenn eine Funktion nicht für jede Eingabe ein Ergebnis hat (partielle Funktion). Statt eine Exception zu werfen, gibt sie None oder Some v zurück. Der Typ zeigt das an, und der Aufrufer muss beide Fälle behandeln.
+Beispiel: let head_opt xs = match xs with [] -> None | x :: _ -> Some x
