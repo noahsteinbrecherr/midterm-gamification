@@ -1263,6 +1263,26 @@ let rec breadth (T ts) =
 -- why
 size: 1 für den Knoten plus die Größen der Kinder. depth: mit Startwert -1 ergibt ein Blatt 1 + (-1) = 0. breadth: nur Blätter zählen 1, innere Knoten summieren.
 
+== b1b | Baum ablesen (Mock 6.1)
+size = alle Knoten. depth = Kanten auf dem längsten Weg von der Wurzel. breadth = Anzahl Blätter. Innere Knoten = size - Blätter. Balanciert: alle Blätter gleich tief. Binär: jeder innere Knoten hat genau 2 Kinder.
+-- task
+            o
+         /  |  \
+        o   o   o
+       / \  |  / \
+      o   o o o   o
+           / \
+          o   o
+
+Sechs Antworten mit Komma: size, depth, breadth, innere Knoten, balanciert (j/n), binär (j/n).
+-- accept
+11,3,6,5,nein,nein
+11,3,6,5,n,n
+-- hint
+Zähl Ebene für Ebene.
+-- why
+Ebenen: 1 + 3 + 5 + 2 = 11 Knoten. Längster Weg 3 Kanten. Blätter: 2 links, 2 rechts, 2 ganz unten = 6, also 11 - 6 = 5 innere. Nicht balanciert: Blätter liegen in Tiefe 2 und 3. Nicht binär: die Wurzel hat 3 Kinder, der mittlere Knoten nur 1.
+
 == b2 | depth_equals_breadth (Mock 6.2, 6.3)
 6.3 verlangt die Eigenschaft für ALLE Teilbäume: dieser Baum UND rekursiv alle Kinder (for_all).
 -- task

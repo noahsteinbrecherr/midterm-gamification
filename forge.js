@@ -192,7 +192,7 @@ else (function () {
   }
   // Probeklausuren: [Schritt-ID, Punkte]
   const EXAMS = {
-    mock: { name: "Mock-Midterm (ohne 6.1)", q: [["g9",3],["h2",2.5],["h3",2.5],["g5a",1.5],["g5",1.5],["g4",3],["s3",2],["s4",5],["s5",2],["s6",6],["l10",5],["l11",6],["l12",6],["l8",6],["l9",6],["k3",7.5],["k4",5.5],["k5",4],["b2",9]] },
+    mock: { name: "Mock-Midterm", q: [["g9",3],["h2",2.5],["h3",2.5],["g5a",1.5],["g5",1.5],["g4",3],["s3",2],["s4",5],["s5",2],["s6",6],["l10",5],["l11",6],["l12",6],["l8",6],["l9",6],["k3",7.5],["k4",5.5],["k5",4],["b1b",6],["b2",9]] },
     alt2023: { name: "Midterm 2023", q: [["b6",10],["p1",5],["h3b",5],["h0",6],["h6",6],["h7",6],["h4",4],["l6",11],["l6b",6],["l7",4],["l7b",4],["b4",12],["b7",4],["b5",4],["b7b",3]] }
   };
   const EKEY = K + "-exam";
@@ -251,6 +251,11 @@ else (function () {
           got = r.ok ? Math.round(pts * ok / n * 2) / 2 : 0;
           note = r.ok ? ok + " von " + n + " Tests" : r.out.slice(0, 600);
         }
+      } else if (p.kind === "accept") {
+        // Teilpunkte: jede Stelle der Komma-Liste zählt einzeln
+        const mine = a.split(",").map(clean);
+        const best = Math.max(...p.accept.split("\n").map(line => { const want = line.split(",").map(clean); return want.filter((w, i) => w === mine[i]).length / want.length; }));
+        got = Math.round(pts * best * 2) / 2;
       } else if (p.kind !== "code" && p.kind !== "self") got = a.trim() && answerOk(p, a) ? pts : 0;
       else if (p.kind === "self") note = "selbst bewerten";
       rows.push({ p, pts, a, got, note });

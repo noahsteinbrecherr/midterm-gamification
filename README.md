@@ -11,7 +11,7 @@ Lokal reicht Doppelklick nicht: `python3 -m http.server` im Ordner starten und h
 - **Lernpfad**: der Hauptweg, von oben nach unten. Jeder Schritt erklärt erst, dann löst du selbst.
   Code wird wirklich ausgeführt und getestet. Tipp, Musterlösung und Erklärung gibt es pro Schritt.
   Baum-, Umgebungs- und Herleitungsaufgaben vergleichst du selbst mit der Lösung.
-- **Probeklausur**: Mock-Midterm (ohne Aufgabe 6.1, die braucht die Zeichnung) und die 2023er Klausur, 90 Minuten, Korrektur erst bei Abgabe.
+- **Probeklausur**: Mock-Midterm und die 2023er Klausur, 90 Minuten, Korrektur erst bei Abgabe.
 - **Arena** darunter: Lektionskarten, Quiz, Bosse, Klausursimulation zum Wiederholen.
 
 ## Eigene Schritte
